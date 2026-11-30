@@ -2771,7 +2771,8 @@ details.deploy-customizer.is-modified > summary::before {
   color: var(--md-default-fg-color--light);
 }
 
-.deploy-customizer__field > input {
+.deploy-customizer__field > input,
+.deploy-customizer__field > select {
   width: 100%;
   padding: 0.38rem 0.55rem;
   border-radius: 6px;
@@ -2782,9 +2783,46 @@ details.deploy-customizer.is-modified > summary::before {
   font-size: 0.76rem;
 }
 
-.deploy-customizer__field > input:focus {
+.deploy-customizer__field > input:focus,
+.deploy-customizer__field > select:focus {
   outline: none;
   border-color: var(--md-primary-fg-color);
+}
+
+.dl-inline-var {
+  cursor: pointer;
+  border-bottom: 1px dashed rgba(226, 69, 67, 0.7);
+  border-radius: 2px;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.dl-inline-var:hover,
+.dl-inline-var:focus-visible {
+  background: rgba(226, 69, 67, 0.18);
+  outline: none;
+}
+
+.dl-inline-var.is-customized {
+  border-bottom-style: solid;
+  border-bottom-color: var(--md-primary-fg-color);
+}
+
+.dl-inline-var.is-editing {
+  border-bottom: none;
+  background: transparent;
+}
+
+.dl-inline-input {
+  font: inherit;
+  line-height: 1.2;
+  padding: 0 0.25em;
+  margin: -1px 0;
+  border: 1px solid var(--md-primary-fg-color);
+  border-radius: 3px;
+  background: var(--md-default-bg-color);
+  color: var(--md-default-fg-color);
+  outline: none;
+  vertical-align: baseline;
 }
 
 .deploy-customizer__actions {
