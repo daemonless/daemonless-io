@@ -4,6 +4,7 @@
   const FLEET_VIEW_STORAGE_KEY = "daemonless-fleet-view";
   const DEPLOY_PREFS_KEY = "daemonless:deploy-prefs";
   const DEPLOY_PORT_PREFIX = "daemonless:port:";
+  const DEPLOY_VOL_PREFIX = "daemonless:volpaths:";
 
   const DEFAULT_PREFS = {
     configRoot: "/containers",
@@ -12,6 +13,31 @@
     pgid: "1000",
     tz: "UTC",
   };
+
+  const REGISTRY_OPTIONS = [
+    { value: "ghcr.io/daemonless", label: "GitHub Container Registry (ghcr.io/daemonless)" },
+    { value: "docker.io/daemonless", label: "Docker Hub (docker.io/daemonless)" },
+  ];
+
+  function escapeHtml(str) {
+    return String(str || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function timezoneOptions() {
+    const out = ["UTC"];
+    try {
+      if (typeof Intl !== "undefined" && typeof Intl.supportedValuesOf === "function") {
+        Intl.supportedValuesOf("timeZone").forEach((tz) => {
+          if (tz !== "UTC") out.push(tz);
+        });
+      }
+    } catch (_) {}
+    return out;
+  }
 
   const SCOPE_LABELS = {
     apps: "Applications",
@@ -64,6 +90,34 @@
     } catch (_) {}
   }
 
+  function readVolPaths(app) {
+    if (!app) return {};
+    try {
+      return JSON.parse(localStorage.getItem(DEPLOY_VOL_PREFIX + app) || "{}");
+    } catch (_) {
+      return {};
+    }
+  }
+
+  function writeVolPath(app, orig, val) {
+    if (!app || !orig) return;
+    try {
+      const map = readVolPaths(app);
+      const clean = (val || "").replace(/^\/+|\/+$/g, "");
+      if (!clean || clean === orig) delete map[orig];
+      else map[orig] = clean;
+      if (Object.keys(map).length) localStorage.setItem(DEPLOY_VOL_PREFIX + app, JSON.stringify(map));
+      else localStorage.removeItem(DEPLOY_VOL_PREFIX + app);
+    } catch (_) {}
+  }
+
+  function clearVolPaths(app) {
+    if (!app) return;
+    try {
+      localStorage.removeItem(DEPLOY_VOL_PREFIX + app);
+    } catch (_) {}
+  }
+
   function deploymentElements(details) {
     const out = [];
     const heading = document.getElementById("deployment");
@@ -75,65 +129,172 @@
     return out;
   }
 
-  function rewriteText(orig, cfg) {
-    let s = orig;
-    if (cfg.defaultRegistry && cfg.registry && cfg.registry !== cfg.defaultRegistry) {
-      s = s.split(cfg.defaultRegistry).join(cfg.registry);
-    }
-    if (cfg.configRoot && cfg.configRoot !== "/containers") {
-      s = s.replace(/\/containers(?=\/|\b)/g, cfg.configRoot);
-    }
-    if (cfg.hasUid) {
-      if (cfg.puid && cfg.puid !== "1000") {
-        s = s.replace(/\bPUID=1000\b/g, "PUID=" + cfg.puid)
-             .replace(/\bPUID:\s*1000\b/g, "PUID: " + cfg.puid)
-             .replace(/\bPUID="1000"/g, 'PUID="' + cfg.puid + '"');
-      }
-      if (cfg.pgid && cfg.pgid !== "1000") {
-        s = s.replace(/\bPGID=1000\b/g, "PGID=" + cfg.pgid)
-             .replace(/\bPGID:\s*1000\b/g, "PGID: " + cfg.pgid)
-             .replace(/\bPGID="1000"/g, 'PGID="' + cfg.pgid + '"');
-      }
-    }
-    if (cfg.tz && cfg.tz !== "UTC") {
-      s = s.replace(/\bTZ=UTC\b/g, "TZ=" + cfg.tz)
-           .replace(/\bTZ:\s*UTC\b/g, "TZ: " + cfg.tz)
-           .replace(/\bTZ="UTC"/g, 'TZ="' + cfg.tz + '"');
-    }
-    if (cfg.defaultPort && cfg.port && cfg.port !== cfg.defaultPort) {
-      const dp = cfg.defaultPort.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      s = s.replace(new RegExp("(^|\\s|-p\\s+|\"|-\\s+)" + dp + ":" + dp + "(?=\\b|\"|/tcp|/udp)", "g"), "$1" + cfg.port + ":" + cfg.defaultPort)
-           .replace(new RegExp(":" + dp + "=" + dp + "\\b", "g"), ":" + cfg.port + "=" + cfg.defaultPort)
-           .replace(new RegExp("_PORT=" + dp + "\\b", "g"), "_PORT=" + cfg.port);
-    }
-    return s;
+  function escapeRegExp(s) {
+    return String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   }
 
-  function applySplitSpanReplacements(codeEl, cfg) {
+  function makeInlineVar(kind, orig, key) {
+    const titles = {
+      registry: "Click to switch registry (ghcr.io/daemonless ↔ docker.io/daemonless)",
+      configRoot: "Click to edit container root path",
+      volPath: "Click to edit volume subpath",
+      puid: "Click to edit PUID",
+      pgid: "Click to edit PGID",
+      tz: "Click to edit timezone",
+      port: "Click to edit host port",
+    };
+    const span = document.createElement("span");
+    span.className = "dl-inline-var" + (kind === "registry" ? " dl-inline-registry" : "");
+    span.dataset.dlVar = kind;
+    span.dataset.dlOrig = orig;
+    if (key) span.dataset.dlKey = key;
+    span.setAttribute("role", "button");
+    span.setAttribute("tabindex", "0");
+    span.setAttribute("title", titles[kind] || "Click to edit");
+    span.textContent = orig;
+    return span;
+  }
+
+  function splitWithToken(textNodes, regex, buildNodes) {
+    const out = [];
+    textNodes.forEach((node) => {
+      if (node.nodeType !== 3) {
+        out.push(node);
+        return;
+      }
+      const text = node.nodeValue;
+      regex.lastIndex = 0;
+      let last = 0;
+      let m;
+      let matched = false;
+      while ((m = regex.exec(text))) {
+        matched = true;
+        if (m.index > last) out.push(document.createTextNode(text.slice(last, m.index)));
+        buildNodes(m).forEach((n) => out.push(n));
+        last = m.index + m[0].length;
+        if (m[0].length === 0) regex.lastIndex++;
+      }
+      if (!matched) {
+        out.push(node);
+      } else if (last < text.length) {
+        out.push(document.createTextNode(text.slice(last)));
+      }
+    });
+    return out;
+  }
+
+  function decorateCodeBlock(codeEl, meta) {
+    const walker = document.createTreeWalker(codeEl, NodeFilter.SHOW_TEXT);
+    const textNodes = [];
+    let n;
+    while ((n = walker.nextNode())) {
+      if (n.parentElement && n.parentElement.closest(".dl-inline-var")) continue;
+      if (n.parentElement && n.parentElement.closest("a[id^='__codelineno-']")) continue;
+      if (n.nodeValue) textNodes.push(n);
+    }
+
+    const regRe = meta.defaultRegistry ? new RegExp(escapeRegExp(meta.defaultRegistry), "g") : null;
+    const rootRe = /\/containers(?:\/([^:'"\s]+))?(?=\/|[:'"\s]|$)/g;
+    const puidRe = meta.hasUid ? /(\bPUID(?:=|\s*:\s*|="))(1000)\b/g : null;
+    const pgidRe = meta.hasUid ? /(\bPGID(?:=|\s*:\s*|="))(1000)\b/g : null;
+    const tzRe = /(\bTZ(?:=|\s*:\s*|="))((?:Etc\/)?UTC)\b/g;
+    const dp = meta.defaultPort ? escapeRegExp(meta.defaultPort) : "";
+    const portMapRe = dp ? new RegExp("(^|\\s|-p\\s+|[\"']|-\\s+)(" + dp + ")(:" + dp + "(?=\\b|[\"']|\\s|/tcp|/udp))", "g") : null;
+    const portEqRe = dp ? new RegExp("(:)(" + dp + ")(=" + dp + "\\b)", "g") : null;
+    const portEnvRe = dp ? new RegExp("(\\b(?:WEB|HOST|HTTP|HTTPS|APP)_PORT=)(" + dp + ")\\b", "g") : null;
+
+    textNodes.forEach((tn) => {
+      let pieces = [tn];
+      if (regRe) {
+        pieces = splitWithToken(pieces, regRe, (m) => [makeInlineVar("registry", m[0])]);
+      }
+      pieces = splitWithToken(pieces, rootRe, (m) => {
+        const res = [makeInlineVar("configRoot", "/containers")];
+        if (m[1]) {
+          res.push(document.createTextNode("/"));
+          res.push(makeInlineVar("volPath", m[1], m[1]));
+        }
+        return res;
+      });
+      if (puidRe) {
+        pieces = splitWithToken(pieces, puidRe, (m) => [
+          document.createTextNode(m[1]),
+          makeInlineVar("puid", m[2]),
+        ]);
+      }
+      if (pgidRe) {
+        pieces = splitWithToken(pieces, pgidRe, (m) => [
+          document.createTextNode(m[1]),
+          makeInlineVar("pgid", m[2]),
+        ]);
+      }
+      pieces = splitWithToken(pieces, tzRe, (m) => [
+        document.createTextNode(m[1]),
+        makeInlineVar("tz", m[2]),
+      ]);
+      if (portMapRe) {
+        pieces = splitWithToken(pieces, portMapRe, (m) => [
+          document.createTextNode(m[1]),
+          makeInlineVar("port", m[2]),
+          document.createTextNode(m[3]),
+        ]);
+      }
+      if (portEqRe) {
+        pieces = splitWithToken(pieces, portEqRe, (m) => [
+          document.createTextNode(m[1]),
+          makeInlineVar("port", m[2]),
+          document.createTextNode(m[3]),
+        ]);
+      }
+      if (portEnvRe) {
+        pieces = splitWithToken(pieces, portEnvRe, (m) => [
+          document.createTextNode(m[1]),
+          makeInlineVar("port", m[2]),
+        ]);
+      }
+
+      if (pieces.length === 1 && pieces[0] === tn) return;
+      const frag = document.createDocumentFragment();
+      pieces.forEach((p) => frag.appendChild(p));
+      if (tn.parentNode) tn.parentNode.replaceChild(frag, tn);
+    });
+
+    // Handle Pygments split-span .env blocks (e.g. <span>PUID</span><span>=</span><span>1000</span>)
     const spans = Array.from(codeEl.querySelectorAll("span"));
     for (let i = 0; i < spans.length; i++) {
       const sp = spans[i];
-      if (sp._dlSpanOrig === undefined) sp._dlSpanOrig = sp.textContent;
-      const key = sp._dlSpanOrig;
-      let targetVal = null;
-      let expectedDefault = null;
-      if (cfg.hasUid && key === "PUID") { targetVal = cfg.puid; expectedDefault = "1000"; }
-      else if (cfg.hasUid && key === "PGID") { targetVal = cfg.pgid; expectedDefault = "1000"; }
-      else if (key === "TZ") { targetVal = cfg.tz; expectedDefault = "UTC"; }
-      else if (cfg.defaultPort && key.endsWith("_PORT")) { targetVal = cfg.port; expectedDefault = cfg.defaultPort; }
-      if (!targetVal || !expectedDefault) continue;
+      if (sp.classList.contains("dl-inline-var")) continue;
+      const key = sp.textContent;
+      let kind = null;
+      let expected = null;
+      if (meta.hasUid && key === "PUID") { kind = "puid"; expected = ["1000"]; }
+      else if (meta.hasUid && key === "PGID") { kind = "pgid"; expected = ["1000"]; }
+      else if (key === "TZ") { kind = "tz"; expected = ["UTC", "Etc/UTC"]; }
+      else if (meta.defaultPort && /^(?:WEB|HOST|HTTP|HTTPS|APP)_PORT$/.test(key)) { kind = "port"; expected = [meta.defaultPort]; }
+      if (!kind) continue;
 
       let next = sp.nextSibling;
       while (next && next.textContent.trim() === "") next = next.nextSibling;
       if (!next || !next.textContent.includes("=")) continue;
       let valNode = next.nextSibling;
       while (valNode && valNode.textContent.trim() === "") valNode = valNode.nextSibling;
-      if (!valNode) continue;
-      if (valNode._dlValOrig === undefined) valNode._dlValOrig = valNode.textContent;
-      if (valNode._dlValOrig === expectedDefault) {
-        valNode.textContent = targetVal;
-      } else if (valNode._dlValOrig === '"' + expectedDefault + '"') {
-        valNode.textContent = '"' + targetVal + '"';
+      if (!valNode || (valNode.nodeType === 1 && valNode.querySelector(".dl-inline-var"))) continue;
+      if (valNode.nodeType === 1 && valNode.classList.contains("dl-inline-var")) continue;
+
+      const raw = valNode.textContent;
+      const quoted = raw.startsWith('"') && raw.endsWith('"');
+      const inner = quoted ? raw.slice(1, -1) : raw;
+      if (!expected.includes(inner)) continue;
+
+      const frag = document.createDocumentFragment();
+      if (quoted) frag.appendChild(document.createTextNode('"'));
+      frag.appendChild(makeInlineVar(kind, inner));
+      if (quoted) frag.appendChild(document.createTextNode('"'));
+      if (valNode.nodeType === 1) {
+        valNode.textContent = "";
+        valNode.appendChild(frag);
+      } else if (valNode.parentNode) {
+        valNode.parentNode.replaceChild(frag, valNode);
       }
     }
   }
@@ -145,9 +306,11 @@
     const hasUid = details.dataset.hasUid === "true";
     const prefs = readDeployPrefs();
     const port = readAppPort(app, defaultPort);
+    const volPaths = readVolPaths(app);
 
     const cleanRoot = (prefs.configRoot || "/containers").replace(/\/+$/, "") || "/containers";
     const cleanReg = (prefs.registry || defaultRegistry).replace(/\/+$/, "") || defaultRegistry;
+    const tzVal = (prefs.tz || "").trim();
 
     const cfg = {
       defaultRegistry,
@@ -156,17 +319,20 @@
       hasUid,
       puid: (prefs.puid || "1000").trim() || "1000",
       pgid: (prefs.pgid || "1000").trim() || "1000",
-      tz: (prefs.tz || "UTC").trim() || "UTC",
+      tz: tzVal || "UTC",
       defaultPort,
       port: (port || defaultPort).trim() || defaultPort,
+      volPaths,
     };
 
+    const hasVolChanges = Object.keys(volPaths).length > 0;
     const isModified =
       cfg.configRoot !== "/containers" ||
       cfg.registry !== defaultRegistry ||
       (hasUid && (cfg.puid !== "1000" || cfg.pgid !== "1000")) ||
-      cfg.tz !== "UTC" ||
-      (defaultPort && cfg.port !== defaultPort);
+      (cfg.tz !== "UTC" && cfg.tz !== "Etc/UTC") ||
+      (defaultPort && cfg.port !== defaultPort) ||
+      hasVolChanges;
 
     details.classList.toggle("is-modified", Boolean(isModified));
 
@@ -174,18 +340,132 @@
     containers.forEach((root) => {
       if (root === details) return;
       root.querySelectorAll("code").forEach((codeEl) => {
-        const walker = document.createTreeWalker(codeEl, NodeFilter.SHOW_TEXT);
-        const nodes = [];
-        let n;
-        while ((n = walker.nextNode())) nodes.push(n);
-        nodes.forEach((tn) => {
-          if (tn._dlOrig === undefined) tn._dlOrig = tn.nodeValue;
-          const nextVal = rewriteText(tn._dlOrig, cfg);
-          if (tn.nodeValue !== nextVal) tn.nodeValue = nextVal;
+        decorateCodeBlock(codeEl, { defaultRegistry, defaultPort, hasUid });
+        codeEl.querySelectorAll(".dl-inline-var").forEach((el) => {
+          if (el.classList.contains("is-editing")) return;
+          const kind = el.dataset.dlVar;
+          const orig = el.dataset.dlOrig || "";
+          let nextVal = orig;
+          if (kind === "registry") nextVal = cfg.registry;
+          else if (kind === "configRoot") nextVal = cfg.configRoot;
+          else if (kind === "volPath") nextVal = cfg.volPaths[el.dataset.dlKey] || orig;
+          else if (kind === "puid") nextVal = cfg.puid;
+          else if (kind === "pgid") nextVal = cfg.pgid;
+          else if (kind === "tz") nextVal = cfg.tz === "UTC" ? orig : cfg.tz;
+          else if (kind === "port") nextVal = cfg.port;
+          if (el.textContent !== nextVal) el.textContent = nextVal;
+          el.classList.toggle("is-customized", nextVal !== orig);
         });
-        applySplitSpanReplacements(codeEl, cfg);
       });
     });
+  }
+
+  function syncCustomizerInputs(details) {
+    const app = details.dataset.app || "";
+    const defaultRegistry = details.dataset.defaultRegistry || "ghcr.io/daemonless";
+    const defaultPort = details.dataset.defaultPort || "";
+    const prefs = readDeployPrefs();
+    const port = readAppPort(app, defaultPort);
+    details.querySelectorAll("input[data-cust-field], select[data-cust-field]").forEach((inp) => {
+      const k = inp.dataset.custField;
+      if (k === "port") inp.value = port;
+      else if (k === "registry") inp.value = prefs.registry || defaultRegistry;
+      else inp.value = prefs[k] || DEFAULT_PREFS[k] || "";
+    });
+  }
+
+  function toggleInlineRegistry() {
+    const details = document.querySelector("details.deploy-customizer");
+    if (!details) return;
+    const defaultRegistry = details.dataset.defaultRegistry || "ghcr.io/daemonless";
+    const prefs = readDeployPrefs();
+    const current = (prefs.registry || defaultRegistry).replace(/\/+$/, "") || defaultRegistry;
+    const nextReg = current === "docker.io/daemonless" ? defaultRegistry : "docker.io/daemonless";
+    prefs.registry = nextReg;
+    writeDeployPrefs(prefs);
+    syncCustomizerInputs(details);
+    applyDeployCustomizations(details);
+  }
+
+  function startInlineEdit(span) {
+    const details = document.querySelector("details.deploy-customizer");
+    if (!details || span.classList.contains("is-editing")) return;
+
+    const kind = span.dataset.dlVar;
+    if (kind === "registry") {
+      toggleInlineRegistry();
+      return;
+    }
+
+    const app = details.dataset.app || "";
+    const defaultPort = details.dataset.defaultPort || "";
+    const orig = span.dataset.dlOrig || "";
+    const prev = span.textContent;
+
+    span.classList.add("is-editing");
+    const input = document.createElement("input");
+    input.type = "text";
+    input.className = "dl-inline-input";
+    input.value = prev;
+    if (kind === "puid" || kind === "pgid" || kind === "port") {
+      input.setAttribute("inputmode", "numeric");
+    }
+    if (kind === "tz") {
+      input.setAttribute("list", "dl-tz-options");
+    }
+    const resize = () => {
+      input.size = Math.max(4, input.value.length + 1);
+    };
+    resize();
+
+    const saveValue = (val) => {
+      const trimmed = val.trim();
+      if (kind === "volPath") {
+        writeVolPath(app, span.dataset.dlKey || orig, trimmed);
+      } else if (kind === "port") {
+        writeAppPort(app, trimmed, defaultPort);
+      } else {
+        const next = readDeployPrefs();
+        next[kind] = trimmed || DEFAULT_PREFS[kind] || orig;
+        writeDeployPrefs(next);
+      }
+      syncCustomizerInputs(details);
+      applyDeployCustomizations(details);
+    };
+
+    let done = false;
+    const finish = (commit) => {
+      if (done) return;
+      done = true;
+      const val = commit ? input.value : prev;
+      span.classList.remove("is-editing");
+      span.textContent = val.trim() || orig;
+      if (commit) {
+        saveValue(val);
+      } else {
+        applyDeployCustomizations(details);
+      }
+    };
+
+    input.addEventListener("input", () => {
+      resize();
+      saveValue(input.value);
+    });
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        finish(true);
+      } else if (e.key === "Escape") {
+        e.preventDefault();
+        finish(false);
+      }
+    });
+    input.addEventListener("blur", () => finish(true));
+
+    span.textContent = "";
+    span.appendChild(input);
+    input.focus();
+    input.select();
   }
 
   function initDeployCustomizer() {
@@ -207,37 +487,66 @@
     const body = details.querySelector(".deploy-customizer__body");
     if (!body) return;
 
+    const regOpts = REGISTRY_OPTIONS.slice();
+    [defaultRegistry, prefs.registry].forEach((val) => {
+      if (val && !regOpts.some((o) => o.value === val)) {
+        regOpts.push({ value: val, label: val });
+      }
+    });
+
     const fields = [
-      { id: "configRoot", label: "Config Root", value: prefs.configRoot, placeholder: "/containers" },
-      { id: "registry", label: "Registry", value: prefs.registry, placeholder: defaultRegistry },
+      { id: "configRoot", label: "Config Root", type: "text", value: prefs.configRoot, placeholder: "/containers" },
+      { id: "registry", label: "Registry", type: "select", value: prefs.registry || defaultRegistry, options: regOpts },
     ];
     if (hasUid) {
       fields.push(
-        { id: "puid", label: "PUID", value: prefs.puid, placeholder: "1000", inputmode: "numeric" },
-        { id: "pgid", label: "PGID", value: prefs.pgid, placeholder: "1000", inputmode: "numeric" }
+        { id: "puid", label: "PUID", type: "text", value: prefs.puid, placeholder: "1000", inputmode: "numeric" },
+        { id: "pgid", label: "PGID", type: "text", value: prefs.pgid, placeholder: "1000", inputmode: "numeric" }
       );
     }
-    fields.push({ id: "tz", label: "Timezone", value: prefs.tz, placeholder: "UTC" });
+    fields.push({ id: "tz", label: "Timezone", type: "text", value: prefs.tz, placeholder: "UTC", list: "dl-tz-options" });
     if (defaultPort) {
-      fields.push({ id: "port", label: "Host Port", value: port, placeholder: defaultPort, inputmode: "numeric" });
+      fields.push({ id: "port", label: "Host Port", type: "text", value: port, placeholder: defaultPort, inputmode: "numeric" });
     }
+
+    const tzDatalist =
+      '<datalist id="dl-tz-options">' +
+      timezoneOptions().map((tz) => '<option value="' + escapeHtml(tz) + '"></option>').join("") +
+      "</datalist>";
 
     body.innerHTML =
       '<div class="deploy-customizer__grid">' +
-      fields.map((f) =>
-        '<label class="deploy-customizer__field">' +
-        '<span>' + f.label + '</span>' +
-        '<input type="text" data-cust-field="' + f.id + '" value="' + (f.value || "").replace(/"/g, "&quot;") + '" placeholder="' + f.placeholder + '"' + (f.inputmode ? ' inputmode="' + f.inputmode + '"' : "") + '>' +
-        '</label>'
-      ).join("") +
+      fields.map((f) => {
+        if (f.type === "select") {
+          return (
+            '<label class="deploy-customizer__field">' +
+            '<span>' + f.label + '</span>' +
+            '<select data-cust-field="' + f.id + '">' +
+            f.options.map((o) =>
+              '<option value="' + escapeHtml(o.value) + '"' + (o.value === f.value ? " selected" : "") + '>' + escapeHtml(o.label) + '</option>'
+            ).join("") +
+            '</select>' +
+            '</label>'
+          );
+        }
+        return (
+          '<label class="deploy-customizer__field">' +
+          '<span>' + f.label + '</span>' +
+          '<input type="text" data-cust-field="' + f.id + '" value="' + escapeHtml(f.value) + '" placeholder="' + escapeHtml(f.placeholder) + '"' +
+          (f.inputmode ? ' inputmode="' + f.inputmode + '"' : "") +
+          (f.list ? ' list="' + f.list + '"' : "") + '>' +
+          '</label>'
+        );
+      }).join("") +
       '</div>' +
+      tzDatalist +
       '<div class="deploy-customizer__actions">' +
-      '<span class="deploy-customizer__hint">Updates Compose, CLI, AppJail, and ZIP downloads live.</span>' +
+      '<span class="deploy-customizer__hint">Click any underlined value in the snippets below to edit inline, or customize above.</span>' +
       '<button type="button" class="deploy-customizer__reset">Reset defaults</button>' +
       '</div>';
 
-    body.addEventListener("input", (e) => {
-      const inp = e.target.closest("input[data-cust-field]");
+    const onFieldUpdate = (e) => {
+      const inp = e.target.closest("input[data-cust-field], select[data-cust-field]");
       if (!inp) return;
       const key = inp.dataset.custField;
       if (key === "port") {
@@ -248,20 +557,37 @@
         writeDeployPrefs(next);
       }
       applyDeployCustomizations(details);
-    });
+    };
+
+    body.addEventListener("input", onFieldUpdate);
+    body.addEventListener("change", onFieldUpdate);
 
     body.querySelector(".deploy-customizer__reset").addEventListener("click", () => {
       writeDeployPrefs(DEFAULT_PREFS);
       writeAppPort(app, "", defaultPort);
-      body.querySelectorAll("input[data-cust-field]").forEach((inp) => {
-        const k = inp.dataset.custField;
-        inp.value = k === "port" ? defaultPort : (DEFAULT_PREFS[k] || "");
-      });
+      clearVolPaths(app);
+      syncCustomizerInputs(details);
       applyDeployCustomizations(details);
     });
 
     applyDeployCustomizations(details);
   }
+
+  document.addEventListener("click", (e) => {
+    const varEl = e.target.closest(".dl-inline-var");
+    if (!varEl || varEl.classList.contains("is-editing")) return;
+    if (window.getSelection && window.getSelection().toString()) return;
+    e.preventDefault();
+    startInlineEdit(varEl);
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" && e.key !== " ") return;
+    const varEl = e.target.closest(".dl-inline-var");
+    if (!varEl || varEl.classList.contains("is-editing")) return;
+    e.preventDefault();
+    startInlineEdit(varEl);
+  });
 
   document.addEventListener("daemonless:choices-updated", () => {
     const details = document.querySelector("details.deploy-customizer");
