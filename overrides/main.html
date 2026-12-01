@@ -1,1 +1,8 @@
 {% extends "base.html" %}
+
+{% block header %}
+{{- super() | replace(
+  '<div class="md-header__topic">\n          <span class="md-ellipsis">\n            daemonless\n          </span>\n        </div>',
+  '<div class="md-header__topic">\n          <span class="md-ellipsis">daemon<span class="hero-accent">less</span></span>\n        </div>'
+) -}}
+{% endblock %}
