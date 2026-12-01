@@ -42,15 +42,18 @@
   margin-bottom: 0;
 }
 
+.md-typeset .hero-content h1,
 .hero-content h1 {
+  display: inline-block;
   font-size: 3.5rem;
   font-weight: 800;
   margin: 1rem 0;
-  background: linear-gradient(to right, var(--dl-hero-h1-from), #e24543);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
+  color: var(--dl-hero-h1-from);
   letter-spacing: -0.05em;
+}
+
+.hero-accent {
+  color: var(--md-primary-fg-color);
 }
 
 .hero-subtitle {
@@ -2697,7 +2700,7 @@ details.deploy-customizer {
   border: 1px solid var(--md-default-fg-color--lightest);
   border-radius: 0.6rem;
   background: var(--md-code-bg-color);
-  overflow: hidden;
+  overflow: visible;
 }
 
 details.deploy-customizer.is-modified {
@@ -2753,17 +2756,31 @@ details.deploy-customizer.is-modified > summary::before {
 
 .deploy-customizer__grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
-  gap: 0.65rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.65rem 0.75rem;
+}
+
+@media (max-width: 720px) {
+  .deploy-customizer__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 440px) {
+  .deploy-customizer__grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 .deploy-customizer__field {
   display: flex;
   flex-direction: column;
   gap: 0.22rem;
+  min-width: 0;
 }
 
-.deploy-customizer__field > span {
+.deploy-customizer__field > span,
+.deploy-customizer__field > label {
   font-size: 0.68rem;
   font-weight: 600;
   letter-spacing: 0.03em;
@@ -2772,8 +2789,10 @@ details.deploy-customizer.is-modified > summary::before {
 }
 
 .deploy-customizer__field > input,
-.deploy-customizer__field > select {
+.deploy-customizer__field > select,
+.deploy-tz-combo > input {
   width: 100%;
+  min-width: 0;
   padding: 0.38rem 0.55rem;
   border-radius: 6px;
   border: 1px solid var(--md-default-fg-color--lightest);
@@ -2784,9 +2803,82 @@ details.deploy-customizer.is-modified > summary::before {
 }
 
 .deploy-customizer__field > input:focus,
-.deploy-customizer__field > select:focus {
+.deploy-customizer__field > select:focus,
+.deploy-tz-combo > input:focus {
   outline: none;
   border-color: var(--md-primary-fg-color);
+}
+
+.deploy-tz-combo {
+  position: relative;
+}
+
+.deploy-tz-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 30;
+  margin: 0;
+  padding: 0.25rem;
+  list-style: none;
+  max-height: 220px;
+  overflow-y: auto;
+  border-radius: 6px;
+  border: 1px solid var(--md-default-fg-color--lighter);
+  background: var(--md-default-bg-color);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+
+.deploy-tz-menu[hidden] {
+  display: none;
+}
+
+.deploy-tz-menu li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0.3rem 0.5rem;
+  border-radius: 4px;
+  font-family: var(--md-code-font-family, monospace);
+  font-size: 0.74rem;
+  color: var(--md-default-fg-color);
+  cursor: pointer;
+}
+
+.deploy-tz-menu li:hover,
+.deploy-tz-menu li.is-active {
+  background: rgba(226, 69, 67, 0.16);
+  color: var(--md-default-fg-color);
+}
+
+.deploy-tz-menu li.is-selected {
+  font-weight: 600;
+}
+
+.deploy-tz-menu li.deploy-tz-empty {
+  color: var(--md-default-fg-color--light);
+  cursor: default;
+  font-family: inherit;
+}
+
+.deploy-tz-menu li.deploy-tz-empty:hover {
+  background: transparent;
+}
+
+.deploy-tz-badge {
+  flex-shrink: 0;
+  padding: 0.05rem 0.35rem;
+  border-radius: 999px;
+  font-family: var(--md-text-font-family, sans-serif);
+  font-size: 0.6rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  background: rgba(226, 69, 67, 0.18);
+  color: var(--md-primary-fg-color);
 }
 
 .dl-inline-var {

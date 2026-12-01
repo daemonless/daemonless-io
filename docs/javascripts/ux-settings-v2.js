@@ -15,8 +15,8 @@
   };
 
   const REGISTRY_OPTIONS = [
-    { value: "ghcr.io/daemonless", label: "GitHub Container Registry (ghcr.io/daemonless)" },
-    { value: "docker.io/daemonless", label: "Docker Hub (docker.io/daemonless)" },
+    { value: "ghcr.io/daemonless", label: "GHCR (ghcr.io)" },
+    { value: "docker.io/daemonless", label: "Docker Hub (docker.io)" },
   ];
 
   function escapeHtml(str) {
@@ -27,16 +27,40 @@
       .replace(/"/g, "&quot;");
   }
 
+  let _tzCache = null;
+  let _localTz = null;
+
+  function detectLocalTimezone() {
+    if (_localTz !== null) return _localTz;
+    try {
+      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      _localTz = tz && typeof tz === "string" ? tz : "";
+    } catch (_) {
+      _localTz = "";
+    }
+    return _localTz;
+  }
+
   function timezoneOptions() {
-    const out = ["UTC"];
+    if (_tzCache) return _tzCache;
+    const local = detectLocalTimezone();
+    const seen = new Set();
+    const out = [];
+    const add = (tz) => {
+      if (tz && !seen.has(tz)) {
+        seen.add(tz);
+        out.push(tz);
+      }
+    };
+    if (local) add(local);
+    add("UTC");
     try {
       if (typeof Intl !== "undefined" && typeof Intl.supportedValuesOf === "function") {
-        Intl.supportedValuesOf("timeZone").forEach((tz) => {
-          if (tz !== "UTC") out.push(tz);
-        });
+        Intl.supportedValuesOf("timeZone").forEach(add);
       }
     } catch (_) {}
-    return out;
+    _tzCache = out;
+    return _tzCache;
   }
 
   const SCOPE_LABELS = {
@@ -410,9 +434,6 @@
     if (kind === "puid" || kind === "pgid" || kind === "port") {
       input.setAttribute("inputmode", "numeric");
     }
-    if (kind === "tz") {
-      input.setAttribute("list", "dl-tz-options");
-    }
     const resize = () => {
       input.size = Math.max(4, input.value.length + 1);
     };
@@ -497,6 +518,7 @@
     const fields = [
       { id: "configRoot", label: "Config Root", type: "text", value: prefs.configRoot, placeholder: "/containers" },
       { id: "registry", label: "Registry", type: "select", value: prefs.registry || defaultRegistry, options: regOpts },
+      { id: "tz", label: "Timezone", type: "tz", value: prefs.tz, placeholder: "UTC" },
     ];
     if (hasUid) {
       fields.push(
@@ -504,15 +526,9 @@
         { id: "pgid", label: "PGID", type: "text", value: prefs.pgid, placeholder: "1000", inputmode: "numeric" }
       );
     }
-    fields.push({ id: "tz", label: "Timezone", type: "text", value: prefs.tz, placeholder: "UTC", list: "dl-tz-options" });
     if (defaultPort) {
       fields.push({ id: "port", label: "Host Port", type: "text", value: port, placeholder: defaultPort, inputmode: "numeric" });
     }
-
-    const tzDatalist =
-      '<datalist id="dl-tz-options">' +
-      timezoneOptions().map((tz) => '<option value="' + escapeHtml(tz) + '"></option>').join("") +
-      "</datalist>";
 
     body.innerHTML =
       '<div class="deploy-customizer__grid">' +
@@ -529,17 +545,27 @@
             '</label>'
           );
         }
+        if (f.type === "tz") {
+          return (
+            '<div class="deploy-customizer__field deploy-customizer__field--tz">' +
+            '<label for="dl-cust-tz">' + f.label + '</label>' +
+            '<div class="deploy-tz-combo">' +
+            '<input id="dl-cust-tz" type="text" data-cust-field="tz" value="' + escapeHtml(f.value) + '" placeholder="' + escapeHtml(f.placeholder) + '"' +
+            ' autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="dl-tz-menu">' +
+            '<ul id="dl-tz-menu" class="deploy-tz-menu" role="listbox" hidden></ul>' +
+            '</div>' +
+            '</div>'
+          );
+        }
         return (
           '<label class="deploy-customizer__field">' +
           '<span>' + f.label + '</span>' +
           '<input type="text" data-cust-field="' + f.id + '" value="' + escapeHtml(f.value) + '" placeholder="' + escapeHtml(f.placeholder) + '"' +
-          (f.inputmode ? ' inputmode="' + f.inputmode + '"' : "") +
-          (f.list ? ' list="' + f.list + '"' : "") + '>' +
+          (f.inputmode ? ' inputmode="' + f.inputmode + '"' : "") + '>' +
           '</label>'
         );
       }).join("") +
       '</div>' +
-      tzDatalist +
       '<div class="deploy-customizer__actions">' +
       '<span class="deploy-customizer__hint">Click any underlined value in the snippets below to edit inline, or customize above.</span>' +
       '<button type="button" class="deploy-customizer__reset">Reset defaults</button>' +
@@ -549,6 +575,7 @@
       const inp = e.target.closest("input[data-cust-field], select[data-cust-field]");
       if (!inp) return;
       const key = inp.dataset.custField;
+      if (key === "tz") return;
       if (key === "port") {
         writeAppPort(app, inp.value.trim(), defaultPort);
       } else {
@@ -562,6 +589,12 @@
     body.addEventListener("input", onFieldUpdate);
     body.addEventListener("change", onFieldUpdate);
 
+    const tzInput = body.querySelector('input[data-cust-field="tz"]');
+    const tzMenu = body.querySelector("#dl-tz-menu");
+    if (tzInput && tzMenu) {
+      bindTimezoneCombo(details, tzInput, tzMenu);
+    }
+
     body.querySelector(".deploy-customizer__reset").addEventListener("click", () => {
       writeDeployPrefs(DEFAULT_PREFS);
       writeAppPort(app, "", defaultPort);
@@ -571,6 +604,159 @@
     });
 
     applyDeployCustomizations(details);
+  }
+
+  function bindTimezoneCombo(details, input, menu) {
+    const allZones = timezoneOptions();
+    const localTz = detectLocalTimezone();
+    const zoneByLower = new Map();
+    allZones.forEach((tz) => zoneByLower.set(tz.toLowerCase(), tz));
+
+    let isOpen = false;
+    let activeIdx = -1;
+    let filtered = [];
+    let hasTyped = false;
+
+    const norm = (s) => (s || "").toLowerCase().replace(/[\s_]+/g, "");
+
+    const filterZones = (query) => {
+      const q = norm(query);
+      if (!q) return allZones.slice(0, 120);
+      const starts = [];
+      const contains = [];
+      for (let i = 0; i < allZones.length; i++) {
+        const tz = allZones[i];
+        const n = norm(tz);
+        if (n.startsWith(q)) starts.push(tz);
+        else if (n.includes(q)) contains.push(tz);
+      }
+      return starts.concat(contains).slice(0, 80);
+    };
+
+    const commitZone = (tz) => {
+      const next = readDeployPrefs();
+      next.tz = tz;
+      writeDeployPrefs(next);
+      input.value = tz;
+      applyDeployCustomizations(details);
+    };
+
+    const closeMenu = () => {
+      if (!isOpen) return;
+      isOpen = false;
+      activeIdx = -1;
+      menu.hidden = true;
+      input.setAttribute("aria-expanded", "false");
+    };
+
+    const setActive = (idx) => {
+      const items = menu.querySelectorAll("li[data-tz]");
+      if (!items.length) {
+        activeIdx = -1;
+        return;
+      }
+      activeIdx = ((idx % items.length) + items.length) % items.length;
+      items.forEach((el, i) => {
+        const on = i === activeIdx;
+        el.classList.toggle("is-active", on);
+        el.setAttribute("aria-selected", on ? "true" : "false");
+        if (on) el.scrollIntoView({ block: "nearest" });
+      });
+    };
+
+    const renderMenu = (query) => {
+      filtered = filterZones(query);
+      const current = (readDeployPrefs().tz || DEFAULT_PREFS.tz).toLowerCase();
+      if (!filtered.length) {
+        menu.innerHTML = '<li class="deploy-tz-empty" role="option" aria-disabled="true">No matching timezone</li>';
+        activeIdx = -1;
+      } else {
+        menu.innerHTML = filtered
+          .map((tz) => {
+            const isSel = tz.toLowerCase() === current;
+            const badge = localTz && tz === localTz ? '<span class="deploy-tz-badge">local</span>' : "";
+            return (
+              '<li role="option" data-tz="' + escapeHtml(tz) + '"' +
+              ' class="' + (isSel ? "is-selected" : "") + '"' +
+              ' aria-selected="' + (isSel ? "true" : "false") + '">' +
+              '<span>' + escapeHtml(tz) + '</span>' + badge +
+              '</li>'
+            );
+          })
+          .join("");
+        const selIdx = filtered.findIndex((tz) => tz.toLowerCase() === current);
+        activeIdx = selIdx >= 0 ? selIdx : 0;
+        const items = menu.querySelectorAll("li[data-tz]");
+        if (items[activeIdx]) items[activeIdx].classList.add("is-active");
+      }
+      isOpen = true;
+      menu.hidden = false;
+      input.setAttribute("aria-expanded", "true");
+    };
+
+    input.addEventListener("focus", () => {
+      hasTyped = false;
+      input.select();
+      renderMenu("");
+    });
+
+    input.addEventListener("click", () => {
+      if (!isOpen) {
+        hasTyped = false;
+        renderMenu("");
+      }
+    });
+
+    input.addEventListener("input", () => {
+      hasTyped = true;
+      renderMenu(input.value);
+    });
+
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        if (!isOpen) renderMenu(hasTyped ? input.value : "");
+        else setActive(activeIdx + 1);
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        if (!isOpen) renderMenu(hasTyped ? input.value : "");
+        else setActive(activeIdx - 1);
+      } else if (e.key === "Enter") {
+        if (!isOpen) return;
+        e.preventDefault();
+        const exact = zoneByLower.get(input.value.trim().toLowerCase());
+        const pick = (activeIdx >= 0 && filtered[activeIdx]) || exact;
+        if (pick) commitZone(pick);
+        else input.value = readDeployPrefs().tz || DEFAULT_PREFS.tz;
+        closeMenu();
+        input.blur();
+      } else if (e.key === "Escape") {
+        e.preventDefault();
+        input.value = readDeployPrefs().tz || DEFAULT_PREFS.tz;
+        closeMenu();
+        input.blur();
+      }
+    });
+
+    menu.addEventListener("mousedown", (e) => {
+      const li = e.target.closest("li[data-tz]");
+      if (!li) return;
+      e.preventDefault();
+      commitZone(li.dataset.tz);
+      closeMenu();
+      input.blur();
+    });
+
+    input.addEventListener("blur", () => {
+      const raw = input.value.trim();
+      const exact = zoneByLower.get(raw.toLowerCase());
+      if (exact) {
+        commitZone(exact);
+      } else {
+        input.value = readDeployPrefs().tz || DEFAULT_PREFS.tz;
+      }
+      closeMenu();
+    });
   }
 
   document.addEventListener("click", (e) => {
