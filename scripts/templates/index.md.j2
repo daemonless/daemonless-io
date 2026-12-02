@@ -34,7 +34,7 @@ dbuild manages the entire journey of a container image through three main phases
 - **Architecture awareness**: Maps standard names (`x86_64`, `arm64`) to FreeBSD conventions (`amd64`, `aarch64`).
 - **Quality Gates**: Integrated testing that blocks registry pushes if validation fails.
 - **Documentation Automation**: Renders `README.md` and `Containerfile` from `compose.yaml` metadata.
-- **CI First**: Designed to run identically on local machines, GitHub Actions, and Woodpecker CI.
+- **CI First**: Designed to run identically on local machines and GitHub Actions.
 
 ## Installation
 

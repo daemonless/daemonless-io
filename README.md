@@ -10,9 +10,13 @@ Documentation for both image repositories and the `dbuild` toolchain is generate
 
 ### Prerequisites
 
+- Python dependencies:
+
 ```bash
 pip install -r requirements.txt
 ```
+
+- A sibling `../dbuild` checkout (and sibling image repositories from `make fetch`, or `DBUILD_REPO` / `REPOS_DIR` overrides) for `make generate`.
 
 ### Build Workflow
 
@@ -40,8 +44,8 @@ Serves `site/` at `http://localhost:8001`.
 
 ## Automated Documentation
 
-1. **Image Catalog & Pages**: `scripts/generate_docs.py` reads `compose.yaml` (`x-daemonless`) and `.daemonless/config.yaml` from each image repository via `dbuild` to render `docs/images/*.md`, `docs/images/index.md`, `docs/status.md`, and `zensical.toml`.
-2. **dbuild Guides**: `scripts/dbuild_guide.py` renders CLI and configuration references from `dbuild` into `docs/guides/dbuild/`.
+1. **Image Catalog & Pages**: `scripts/generate_docs.py` reads `compose.yaml` (`x-daemonless`) and `.daemonless/config.yaml` from each image repository via `dbuild` to render `docs/images/*.md`, `docs/images/index.md`, `docs/status.md`, `docs/daemonless-versions.json`, `docs/index.md`, `zensical.toml`, and `../daemonless/README.md` (when running against sibling checkouts or with `WRITE_ORG_README=1`).
+2. **dbuild Guides**: `scripts/dbuild_guide.py` renders `docs/guides/dbuild/index.md`, `commands.md`, and `config.md` from `dbuild` using `scripts/templates/`. The remaining five `docs/guides/dbuild/` guides (`ci.md`, `cit.md`, `debugging-ci.md`, `linux-pre-build.md`, and `workflow.md`) are hand-edited.
 3. **Architecture**: `scripts/generate-architecture.py` builds the base-layer inheritance diagram and parent tree in `docs/architecture.md`.
 4. **Render Gate**: `scripts/check-rendered.py` fails `make build` if unrendered shortcodes, admonitions, frontmatter, or placeholders reach `site/`.
 

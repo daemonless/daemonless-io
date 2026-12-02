@@ -9,9 +9,8 @@
 site_name = "daemonless"
 site_url = "https://daemonless.io"
 site_description = "Native FreeBSD OCI Containers - Jails without the System Administration"
-repo_url = "https://github.com/daemonless/daemonless"
-repo_name = "daemonless/daemonless"
-edit_uri = "edit/main/docs/"
+repo_url = "https://github.com/daemonless/daemonless-io"
+repo_name = "daemonless/daemonless-io"
 site_dir = "site"
 # The Podman tab icon is from selfh.st/icons, CC BY 4.0: the credit it asks for.
 copyright = 'Icons: <a href="https://selfh.st/icons/">selfh.st</a> (CC BY 4.0)'
@@ -136,7 +135,6 @@ features = [
   "content.code.select",
   "content.code.annotate",
   "content.action.copy",
-  "content.action.view",
   "content.tabs.link",
   "content.tooltips",
   "content.footnote.tooltips",
@@ -199,6 +197,9 @@ assets_include = [
 "fjord/index.md" = "https://fjord.daemonless.io/"
 {%- if "overseerr" not in (generated_names | default([])) %}
 "images/overseerr.md" = "images/seerr.md"
+{%- endif %}
+{%- if "booklore" not in (generated_names | default([])) %}
+"images/booklore.md" = "images/grimmory.md"
 {%- endif %}
 
 [project.plugins.llmstxt]

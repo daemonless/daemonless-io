@@ -76,7 +76,7 @@ Each image is a standalone git repo:
 | Label | Required | Purpose | Example |
 |-------|----------|---------|---------|
 | `io.daemonless.port` | Conditional | Primary listening port(s) | `"7878"`, `"80,443,8080"` |
-| `io.daemonless.category` | Yes | Service classification | `"Media Management"` |
+| `io.daemonless.category` | Yes | Service classification | `"Media Automation"` |
 | `io.daemonless.packages` | Yes | FreeBSD packages to install | `"${PACKAGES}"` |
 | `io.daemonless.volumes` | No | Suggested volume mounts | `"/movies,/downloads"` |
 | `io.daemonless.upstream-url` | No | Version-check API endpoint | `"https://api.github.com/repos/Radarr/Radarr/releases/latest"` |
@@ -100,13 +100,17 @@ The version pipeline fetches `upstream-url` and applies `upstream-jq`. Package-b
 
 ### Category Values
 
-- `Media Management` - radarr, sonarr, lidarr, prowlarr, overseerr
-- `Media Servers` - jellyfin, plex, tautulli
-- `Downloaders` - sabnzbd, transmission
-- `Infrastructure` - traefik, gitea, woodpecker, tailscale
-- `Databases` - redis, immich-postgres
-- `Photos & Media` - immich-server, immich-ml
-- `Utilities` - nextcloud, vaultwarden, mealie, n8n, smokeping
+- `Automation & Comms` - n8n, mealie, home-assistant, webhooks, messaging
+- `Base` - base-core, base-exec, base-rcd, arr-base, nginx-base (`x-daemonless.class: base` only)
+- `Databases` - postgres, redis, immich-postgres
+- `DevOps` - gitea, forgejo, woodpecker
+- `Media & Photos` - jellyfin, plex, immich-server, navidrome
+- `Media Automation` - radarr, sonarr, lidarr, prowlarr, sabnzbd
+- `Monitoring` - smokeping, tautulli, uptime-kuma
+- `Networking` - traefik, tailscale, adguardhome
+- `Productivity & Docs` - nextcloud, paperless-ngx, vaultwarden
+- `Security` - authelia, pocket-id, vaultwarden
+- `Storage & Backup` - restic, syncthing, kopia
 
 ### Special Annotations
 
@@ -132,11 +136,17 @@ Instead, define your app in `compose.yaml` under the `x-daemonless` block:
 name: myapp
 x-daemonless:
   title: "My App"
-  category: "Utilities"
+  category: "DevOps"
   description: "A great utility app."
   docs:
     ports:
       8080: "Web UI"
+
+services:
+  myapp:
+    image: ghcr.io/daemonless/myapp:latest
+    ports:
+      - "8080:8080"
 ```
 
 Then, run `dbuild generate` to automatically inject the required `io.daemonless.*` labels into your `Containerfile`s and regenerate the `README.md`.
@@ -216,7 +226,7 @@ ARG PACKAGES="app"
 
 # Labels must match Containerfile (except pkg-specific)
 LABEL io.daemonless.pkg-name="${PKG_NAME}"
-LABEL io.daemonless.pkg-source="containerfile"
+LABEL io.daemonless.pkg-source="pkg"
 
 # Install from FreeBSD packages
 RUN pkg update && pkg install -y ${PACKAGES} && \
@@ -457,23 +467,37 @@ dbuild test --variant latest
 Standard `.github/workflows/build.yaml` for a new image repository:
 
 ```yaml
-name: Build and Publish
+name: Build FreeBSD Container
+
 on:
   push:
-    branches: [ "main" ]
+    branches: [main]
+    paths-ignore: ['*.md', 'LICENSE', '.gitignore']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      variant:
+        description: 'Tag to rebuild (blank = all)'
+        required: false
+        type: string
+
+permissions:
+  contents: write
+  packages: write
+  id-token: write
+  actions: read
+
 jobs:
   build:
-    runs-on: self-hosted
-    steps:
-      - uses: actions/checkout@v4
-      - name: Build and Test
-        run: dbuild ci-run --prepare
+    uses: daemonless/workflows/.github/workflows/daemonless-build.yaml@v1
+    with:
+      image_name: myapp
+      variant: ${{ inputs.variant }}
+    secrets: inherit
 ```
 
-!!! info "Legacy CI (Woodpecker as Plan-B)"
-    We previously used Woodpecker CI before migrating to GitHub Actions. Woodpecker serves as our "Plan B" if GHA ever goes down. We still maintain the configuration capability, but we don't currently use it for active builds.
-
-The `dbuild ci-run` command handles environment preparation, multi-variant building, CIT testing, pushing to the registry, and SBOM generation.
+The `dbuild ci-run` command (invoked by the reusable workflow) handles multi-variant building, CIT testing, SBOM generation, and pushing to the registry.
 
 ## Adding a New Image
 
@@ -490,7 +514,7 @@ git init
 dbuild init --github
 ```
 
-This creates a starter `compose.yaml`, `Containerfile`, `.daemonless/config.yaml`, and `.github/workflows/build.yaml` (use `--woodpecker` instead if you need to scaffold the fallback pipeline).
+This creates a starter `compose.yaml`, `Containerfile.j2`, `.daemonless/config.yaml`, and `.github/workflows/build.yaml`.
 
 #### Initializing from a FreeBSD Port
 
@@ -518,15 +542,12 @@ Edit `compose.yaml` to set your app's title, ports, and category. Then, fetch th
 
 ```bash
 # Fetch the app's logo (Used in the daemonless.io app grid and README headers)
-dbuild logo
+dbuild logo <SOURCE>
 
-# Capture a UI screenshot (Used on the website to showcase the app)
-dbuild screenshot
+# Download an upstream UI screenshot (Used on the website to showcase the app)
+dbuild screenshot <URL>
 
-# Capture a baseline screenshot (Used for CIT visual regression tests)
-dbuild baseline
-
-# Sync metadata and generate README.md
+# Sync metadata and generate Containerfiles + README.md
 dbuild generate
 ```
 
@@ -541,8 +562,13 @@ mkdir -p root/daemonless/libexec root/daemonless/init.d
 ### 5. Test Locally
 
 ```bash
-# Build and test
+# Build the image
 dbuild build
+
+# Capture a baseline screenshot (Used for CIT visual regression tests)
+dbuild baseline
+
+# Run CIT tests
 dbuild test
 ```
 
@@ -566,14 +592,14 @@ git push -u origin main
 - [ ] Create /config directory and set as VOLUME
 - [ ] Run `dbuild generate` to sync `compose.yaml` metadata to Containerfiles
 - [ ] Use ARG for BASE_VERSION, PACKAGES, VERSION
-- [ ] Include `upstream_url` in `compose.yaml` for version detection
+- [ ] Include `io.daemonless.upstream-url` and `io.daemonless.upstream-jq` labels in `Containerfile.j2` for version detection
 - [ ] Add `io.daemonless.wip="true"` for incomplete images
 
 ## Troubleshooting
 
 ### .NET Apps Won't Start
 
-Ensure `ocijail` 0.5.0+ is installed and the annotation is set:
+Ensure `ocijail` 0.6.0+ is installed and the annotation is set:
 
 ```bash
 pkg install ocijail

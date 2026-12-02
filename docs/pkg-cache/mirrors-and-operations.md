@@ -138,7 +138,7 @@ Every 5 minutes, `pkg-cache-logrotate` checks `/config/log/access.log` and `/con
     2. Check that `mirror_type: "none"` is set inside the block.
 
 ??? question "Linux client receives `404 This pkg-cache does not cache <family> repositories`"
-    Each Linux family is off until enabled. Set `PKG_CACHE_APT=true`, `PKG_CACHE_DNF=true`, `PKG_CACHE_APK=true`, or `PKG_CACHE_PACMAN=true` in your stack environment and recreate the container (`podman-compose up -d`). Check `/repos.json` to confirm the family is `true`.
+    That Linux family was disabled in your container environment. Set `PKG_CACHE_APT=true`, `PKG_CACHE_DNF=true`, `PKG_CACHE_APK=true`, or `PKG_CACHE_PACMAN=true` (all default to `true`) and recreate the container (`podman-compose up -d`). Check `/repos.json` to confirm the family is `true`.
 
 ??? question "Fedora `dnf` packages are not showing up in `/stats.json`"
     Check two things:

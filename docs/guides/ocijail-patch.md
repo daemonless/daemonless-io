@@ -1,11 +1,11 @@
 ---
-title: "ocijail 0.5.0+: Native FreeBSD OCI Support"
-description: "Native support for allow.mlock, allow.sysvipc, and other jail parameters in ocijail 0.5.0. No custom patching required."
+title: "ocijail 0.6.0+: Native FreeBSD OCI Support"
+description: "Native support for allow.mlock, allow.sysvipc, and other jail parameters in ocijail 0.6.0+. No custom patching required."
 ---
 
-# ocijail Native Support
+# ocijail 0.6.0+ Native Support
 
-Starting with version **0.5.0**, `ocijail` natively supports mapping OCI annotations directly to FreeBSD jail parameters. The custom patching process previously required for .NET and PostgreSQL applications is now obsolete.
+Starting with version **0.6.0+**, `ocijail` natively supports mapping OCI annotations directly to FreeBSD jail parameters. The custom patching process previously required for .NET and PostgreSQL applications is now obsolete.
 
 ## Why This Is Important
 
@@ -17,7 +17,7 @@ FreeBSD jails use `allow.*` parameters to control permitted operations. Some app
 | `allow.sysvipc` | PostgreSQL, Redis | Shared memory / Inter-process communication |
 | `allow.raw_sockets` | Ping, SmokePing | ICMP functionality |
 
-In `ocijail` 0.5.0+, these are supported natively via OCI annotations.
+In `ocijail` 0.6.0+, these are supported natively via OCI annotations.
 
 ## Installation
 
@@ -86,14 +86,17 @@ You can verify that a parameter is correctly applied from the host:
 # Start a test container
 podman run -d --name test-jail \
   --annotation 'org.freebsd.jail.allow.mlock=true' \
-  ghcr.io/daemonless/base:15 sleep 86400
+  ghcr.io/daemonless/base-exec:15.1 sleep 86400
 
-# Check jail parameters from host
-jexec test-jail sysctl security.jail.param.allow.mlock
+# Check jail parameter inside the container
+podman exec test-jail sysctl security.jail.mlock_allowed
+
+# Or inspect the jail parameter from the host
+jls -j $(podman inspect --format '{{.Id}}' test-jail) allow.mlock
 ```
 
-If the output shows `security.jail.param.allow.mlock: 1`, the parameter is active.
+If the output shows `security.jail.mlock_allowed: 1` (or `1` from `jls`), the parameter is active.
 
 ## Legacy Patching (Obsolete)
 
-Prior to version 0.5.0, `ocijail` required a custom patch (or the `build-ocijail.sh` script) to support these annotations. If you are running an older version of FreeBSD or `ocijail`, we strongly recommend upgrading to the official 0.5.0 release rather than maintaining a custom build.
+Prior to version 0.6.0, `ocijail` required a custom patch (or the `build-ocijail.sh` script) to support these annotations. If you are running an older version of FreeBSD or `ocijail`, we strongly recommend upgrading to the official 0.6.0+ release rather than maintaining a custom build.

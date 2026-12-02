@@ -50,8 +50,10 @@ The default `ghcr.io` registry images are versioned using tags.
 
 ```
 # m  h  dom mon dow who   command
-30   4  *   *   *   root  cd /containers/radarr && /usr/local/bin/podman-compose pull && /usr/local/bin/podman-compose up -d
+30   4  *   *   *   root  cd /containers/stacks/radarr && /usr/local/bin/podman-compose pull && /usr/local/bin/podman-compose up -d
 ```
+
+Keep `compose.yaml` in a separate stack directory (such as `/containers/stacks/radarr` or `~/stacks/radarr`) rather than inside `/containers/radarr`, which is mounted as `/config` and recursively `chown`ed on startup.
 
 [fjord](https://fjord.daemonless.io) updates a stack in one click and can roll the update back.
 
@@ -69,7 +71,7 @@ A sidecar in a bundle (a database, Redis) has no `--pull`: pull its image first 
 
 ## Backups
 
-Backing up your data is critical. All daemonless containers store persistent data in the volume mounted to `/config`.
+Backing up your data is critical. Most daemonless application containers store persistent data in `/config` (databases and some appliances use their own paths, such as `/var/lib/postgresql/data` for PostgreSQL).
 
 ### Backup Strategy
 

@@ -123,6 +123,7 @@ def _clean_manual_readme(text: str, config: dict) -> str:
         text,
         flags=re.S,
     )
+    text = re.sub(r'\n*<div class="placeholder-settings-panel"></div>\n*', "\n\n", text)
     return text
 
 

@@ -343,7 +343,7 @@ Signature checking stays on every client. FreeBSD `pkg` fingerprints, Debian and
 
 === ":simple-debian: Debian and Ubuntu (`apt`)"
 
-    Turn on `PKG_CACHE_APT=true` on the cache, then point `apt` at it:
+    `PKG_CACHE_APT` is enabled by default — point `apt` at the cache:
 
     ```sh { linenums="0" }
     # Debian 12 and later (/etc/apt/sources.list.d/debian.sources)
@@ -362,7 +362,7 @@ Signature checking stays on every client. FreeBSD `pkg` fingerprints, Debian and
 
 === ":simple-fedora: Fedora and EPEL (`dnf`)"
 
-    Turn on `PKG_CACHE_DNF=true` on the cache (with a non-redirecting `PKG_FEDORA_UPSTREAM` mirror), then switch `dnf` from `metalink` to `baseurl`:
+    `PKG_CACHE_DNF` is enabled by default (set a non-redirecting `PKG_FEDORA_UPSTREAM` mirror if needed), then switch `dnf` from `metalink` to `baseurl`:
 
     ```sh { linenums="0" }
     # Fedora
@@ -382,7 +382,7 @@ Signature checking stays on every client. FreeBSD `pkg` fingerprints, Debian and
 
 === ":simple-alpinelinux: Alpine and Arch"
 
-    Turn on `PKG_CACHE_APK=true` or `PKG_CACHE_PACMAN=true` on the cache:
+    `PKG_CACHE_APK` and `PKG_CACHE_PACMAN` are enabled by default:
 
     ```sh { linenums="0" }
     # Alpine (apk)
@@ -408,7 +408,7 @@ Signature checking stays on every client. FreeBSD `pkg` fingerprints, Debian and
 
     1. Open **[fjord](https://fjord.daemonless.io)** on your FreeBSD or Linux host.
     2. Find **Daemonless pkg cache** in the catalog and click **Install**.
-    3. Turn on any Linux repository switches (`PKG_CACHE_APT`, `PKG_CACHE_DNF`, `PKG_CACHE_APK`, `PKG_CACHE_PACMAN`) in Settings if you also cache Linux machines, then open `http://<host-ip>/`.
+    3. Adjust any Linux repository switches (`PKG_CACHE_APT`, `PKG_CACHE_DNF`, `PKG_CACHE_APK`, `PKG_CACHE_PACMAN` — all enabled by default) in Settings if you want to restrict families, then open `http://<host-ip>/`.
 
 === ":podman-podman: Podman Compose"
 
@@ -417,7 +417,7 @@ Signature checking stays on every client. FreeBSD `pkg` fingerprints, Debian and
       pkg-cache:
         image: ghcr.io/daemonless/pkg-cache:latest
         container_name: pkg-cache
-        restart: unless-stopped
+        restart: always
 
         environment:
           - TZ=UTC
@@ -425,10 +425,10 @@ Signature checking stays on every client. FreeBSD `pkg` fingerprints, Debian and
           - PKG_CACHE_SIZE=50g
           - SKIP_CHOWN=true
           - PKG_LOG_MAX_SIZE=50m
-          - PKG_CACHE_APT=${PKG_CACHE_APT:-false}
-          - PKG_CACHE_DNF=${PKG_CACHE_DNF:-false}
-          - PKG_CACHE_APK=${PKG_CACHE_APK:-false}
-          - PKG_CACHE_PACMAN=${PKG_CACHE_PACMAN:-false}
+          - PKG_CACHE_APT=${PKG_CACHE_APT:-true}
+          - PKG_CACHE_DNF=${PKG_CACHE_DNF:-true}
+          - PKG_CACHE_APK=${PKG_CACHE_APK:-true}
+          - PKG_CACHE_PACMAN=${PKG_CACHE_PACMAN:-true}
 
         volumes:
           - /containers/pkg-cache:/config
