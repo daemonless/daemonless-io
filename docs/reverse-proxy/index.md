@@ -44,6 +44,7 @@ hide:
   <div class="rp-hero-buttons">
     <a href="#install" class="md-button md-button--primary">Install</a>
     <a href="setup/" class="md-button">Setup guide</a>
+    <a href="#walkthrough" class="md-button">Watch walkthrough</a>
     <a href="#tour" class="md-button">Explore the interface</a>
     <a href="../images/reverse-proxy/" class="md-button">Compose and image spec</a>
     <a href="https://github.com/daemonless/reverse-proxy-src" class="md-button">GitHub</a>
@@ -147,6 +148,37 @@ hide:
       <h3>Wildcard DNS-01</h3>
       <span class="rp-mode-domain">radarr.example.com</span>
       <p>Connect Cloudflare, Route 53, DuckDNS, deSEC, Porkbun, Hetzner, OVH, Gandi, RFC 2136, or acme-dns. Tokens are tested on Let's Encrypt's staging service first, and one wildcard covers every app so names do not appear in public certificate logs one by one.</p>
+    </div>
+  </div>
+</div>
+
+<div class="rp-section rp-section--tight" id="walkthrough">
+  <div class="rp-section-head">
+    <span class="rp-eyebrow">Video Walkthrough · 6:22</span>
+    <h2>See Reverse Proxy 0.3.0 in action</h2>
+    <p>Full walkthrough covering browser setup, automatic wildcard Let's Encrypt certificates, smart service probing, container label discovery, 90-day uptime alerts, short links (<code>go/</code>), multi-fjord linking, and encrypted backups. <a href="https://youtu.be/ue9I0Dp2Nuk" target="_blank" rel="noopener">Watch on YouTube</a>.</p>
+  </div>
+
+  <div class="rp-window-frame rp-window-frame--video">
+    <div class="rp-window-header">
+      <span class="rp-window-dot red"></span>
+      <span class="rp-window-dot yellow"></span>
+      <span class="rp-window-dot green"></span>
+      <span class="rp-window-title">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+        Daemonless Reverse Proxy 0.3.0 Walkthrough
+      </span>
+      <span class="rp-window-badge">YouTube · 6:22</span>
+    </div>
+    <div class="rp-video-embed">
+      <iframe
+        src="https://www.youtube-nocookie.com/embed/ue9I0Dp2Nuk?rel=0"
+        title="Daemonless Reverse Proxy 0.3.0 Walkthrough"
+        loading="lazy"
+        referrerpolicy="strict-origin-when-cross-origin"
+        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+        allowfullscreen>
+      </iframe>
     </div>
   </div>
 </div>
