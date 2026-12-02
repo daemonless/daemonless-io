@@ -12,7 +12,7 @@ Daemonless uses a "Triple-Track" tagging system to meet different user risk prof
 | Tag | Source | Use Case | Version Tags |
 |-----|--------|----------|--------------|
 | `:latest` | Upstream binaries/source | Fastest updates, bypasses ports tree | `:1.2.3` |
-| `:pkg` | FreeBSD Quarterly repos | Stability, production-ready, audited | `:1.2.3_x,y-pkg` |
+| `:pkg` | FreeBSD Quarterly repos | Stability, production-ready, audited | `:1.2.3_x_y-pkg` |
 | `:pkg-latest` | FreeBSD Latest repos | Middle ground, newer features via ports | `:1.2.3-pkg-latest` |
 
 ## How It Works
@@ -105,14 +105,23 @@ podman run ghcr.io/daemonless/radarr:6.0.4.10291-pkg-latest
 
 ## Base Image Tags
 
-The base image (`ghcr.io/daemonless/base`) uses a similar scheme:
+Daemonless provides modular base images (`base-core`, `base-exec`, `base-rcd`) alongside the legacy `base` image:
+
+| Image | Purpose |
+|-------|---------|
+| `ghcr.io/daemonless/base-core` | Minimal FreeBSD rootfs, `pkg-slim`, `dsu`, and common tools |
+| `ghcr.io/daemonless/base-exec` | Single-process apps (`/init` drops to `bsd` and `exec`s `CMD`) |
+| `ghcr.io/daemonless/base-rcd` | Multi-service images managed by `rcd(8)` |
+| `ghcr.io/daemonless/base` | Legacy s6 base image (deprecated for new images) |
+
+Each base image uses a similar FreeBSD version and package-track tagging scheme:
 
 | Tag | Description |
 |-----|-------------|
-| `:15` | FreeBSD 15 with Quarterly packages (stable default) |
-| `:15-quarterly` | Alias for `:15` |
-| `:15-latest` | FreeBSD 15 with Latest packages |
-| `:latest` | Points to `:15` |
+| `:15.1` | FreeBSD 15.1 with Quarterly packages (stable default) |
+| `:15.1-quarterly` | Alias for `:15.1` |
+| `:15.1-latest` | FreeBSD 15.1 with Latest packages |
+| `:latest` | Points to the default release tag |
 
 ## Recommendations
 

@@ -45,9 +45,9 @@ hide:
   <p class="rp-hero-tagline">Unlike traditional apps that need external databases, reverse-proxy rules, and config files before they do anything useful, <strong>Daemonless Appliances</strong> are self-contained infrastructure services built and maintained by Daemonless for both <strong>FreeBSD</strong> and <strong>Linux</strong>.</p>
 
   <div class="rp-hero-buttons">
-    <a href="../../reverse-proxy/" class="md-button md-button--primary">Reverse Proxy →</a>
-    <a href="../../pkg-cache/" class="md-button md-button--primary">Package Cache →</a>
-    <a href="../../images/?scope=base" class="md-button">View in Catalog</a>
+    <a href="/reverse-proxy/" class="md-button md-button--primary">Reverse Proxy →</a>
+    <a href="/pkg-cache/" class="md-button md-button--primary">Package Cache →</a>
+    <a href="/images/?scope=appliances" class="md-button">View in Catalog</a>
   </div>
 </div>
 
@@ -55,7 +55,7 @@ hide:
   <div class="ap-showcase-grid">
     <article class="ap-card">
       <div class="ap-card__top">
-        <a href="../../reverse-proxy/" class="ap-card__brand ap-card__brand-link">
+        <a href="/reverse-proxy/" class="ap-card__brand ap-card__brand-link">
           <img class="ap-card__logo off-glb" src="/reverse-proxy/logo.svg" alt="Daemonless Reverse Proxy">
           <div>
             <span class="ap-card__eyebrow">Networking · TLS &amp; Service Routing</span>
@@ -89,22 +89,22 @@ hide:
       </div>
 
       <div class="ap-card__actions">
-        <a href="../../reverse-proxy/" class="md-button md-button--primary">Explore Reverse Proxy →</a>
-        <a href="../../images/reverse-proxy/" class="md-button">Compose &amp; Image Spec</a>
+        <a href="/reverse-proxy/" class="md-button md-button--primary">Explore Reverse Proxy →</a>
+        <a href="/images/reverse-proxy/" class="md-button">Compose &amp; Image Spec</a>
       </div>
 
       <div class="ap-card__guides">
         <strong>Operator Guides:</strong>
-        <a href="../../reverse-proxy/setup/">Host &amp; First-Run Setup</a> ·
-        <a href="../../reverse-proxy/certificates-and-access/">Certificates, DNS &amp; Access</a> ·
-        <a href="../../reverse-proxy/automation/">fjord, Labels &amp; API</a> ·
-        <a href="../../reverse-proxy/operations/">Backups &amp; Troubleshooting</a>
+        <a href="/reverse-proxy/setup/">Host &amp; First-Run Setup</a> ·
+        <a href="/reverse-proxy/certificates-and-access/">Certificates, DNS &amp; Access</a> ·
+        <a href="/reverse-proxy/automation/">fjord, Labels &amp; API</a> ·
+        <a href="/reverse-proxy/operations/">Backups &amp; Troubleshooting</a>
       </div>
     </article>
 
     <article class="ap-card">
       <div class="ap-card__top">
-        <a href="../../pkg-cache/" class="ap-card__brand ap-card__brand-link">
+        <a href="/pkg-cache/" class="ap-card__brand ap-card__brand-link">
           <img class="ap-card__logo off-glb" src="/pkg-cache/logo.svg" alt="Daemonless Package Cache">
           <div>
             <span class="ap-card__eyebrow">DevOps · Multi-OS LAN Mirror Cache</span>
@@ -138,21 +138,21 @@ hide:
       </div>
 
       <div class="ap-card__actions">
-        <a href="../../pkg-cache/" class="md-button md-button--primary">Explore Package Cache →</a>
-        <a href="../../images/pkg-cache/" class="md-button">Compose &amp; Image Spec</a>
+        <a href="/pkg-cache/" class="md-button md-button--primary">Explore Package Cache →</a>
+        <a href="/images/pkg-cache/" class="md-button">Compose &amp; Image Spec</a>
       </div>
 
       <div class="ap-card__guides">
         <strong>Operator Guides:</strong>
-        <a href="../../pkg-cache/setup/">Host Setup, ZFS &amp; Sizing</a> ·
-        <a href="../../pkg-cache/clients/">Hosts, Jails &amp; Container Builds</a> ·
-        <a href="../../pkg-cache/mirrors-and-operations/">Mirrors, Stats &amp; Troubleshooting</a>
+        <a href="/pkg-cache/setup/">Host Setup, ZFS &amp; Sizing</a> ·
+        <a href="/pkg-cache/clients/">Hosts, Jails &amp; Container Builds</a> ·
+        <a href="/pkg-cache/mirrors-and-operations/">Mirrors, Stats &amp; Troubleshooting</a>
       </div>
     </article>
 {%- for a in appliances if a.name not in ("reverse-proxy", "pkg-cache") %}
     <article class="ap-card">
       <div class="ap-card__top">
-        <a href="../../images/{{ a.name }}/" class="ap-card__brand ap-card__brand-link">
+        <a href="/images/{{ a.name }}/" class="ap-card__brand ap-card__brand-link">
           {% if a.logo %}<img class="ap-card__logo off-glb" src="/images/logos/{{ a.logo }}" alt="{{ a.title }}">{% endif %}
           <div>
             <span class="ap-card__eyebrow">{{ a.category }}</span>
@@ -166,7 +166,7 @@ hide:
         <code>fjord install {{ a.name }}</code>
       </div>
       <div class="ap-card__actions">
-        <a href="../../images/{{ a.name }}/" class="md-button md-button--primary">Compose &amp; Image Spec →</a>
+        <a href="/images/{{ a.name }}/" class="md-button md-button--primary">Compose &amp; Image Spec →</a>
       </div>
     </article>
 {%- endfor %}

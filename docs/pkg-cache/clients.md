@@ -71,7 +71,7 @@ echo 'VULNXML_SITE = "http://pkg-cache.home.lan/vuxml/vuln.xml.xz";' >> /usr/loc
 
 ## 2. Linux hosts and VMs
 
-Before pointing a Linux distribution at the cache, turn on its repository family in `pkg-cache` (`PKG_CACHE_APT=true`, `PKG_CACHE_DNF=true`, `PKG_CACHE_APK=true`, or `PKG_CACHE_PACMAN=true`). When a family is off, `pkg-cache` returns `404` naming the variable to enable.
+All four Linux repository families (`PKG_CACHE_APT`, `PKG_CACHE_DNF`, `PKG_CACHE_APK`, `PKG_CACHE_PACMAN`) are enabled by default. If you disabled a family (`=false`), `pkg-cache` returns `404` naming the variable to re-enable.
 
 ### Debian (`apt`, `PKG_CACHE_APT=true`)
 

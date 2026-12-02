@@ -74,11 +74,18 @@ for page in sorted(site.rglob("*.html")):
     for href in anchor_finder.nested:
         problems.append(f"{page}: nested <a> tag (href={href!r})")
 
-    # Check code blocks on generated image pages for leaked @PLACEHOLDER@ tokens too.
-    if "/images/" in page.as_posix():
-        for block in re.finditer(r"<pre[^>]*>.*?</pre>", html, re.S):
-            for m in raw_placeholder.finditer(block.group(0)):
-                problems.append(f"{page}: raw placeholder token in code block: {m.group(0)}")
+    # Check code blocks on all pages for leaked @PLACEHOLDER@ tokens.
+    for block in re.finditer(r"<pre[^>]*>.*?</pre>", html, re.S):
+        for m in raw_placeholder.finditer(block.group(0)):
+            problems.append(f"{page}: raw placeholder token in code block: {m.group(0)}")
+
+    if 'class="placeholder-settings-panel"' in html:
+        problems.append(f"{page}: dead legacy .placeholder-settings-panel div found")
+
+    depth = len(page.relative_to(site).parts) - 1
+    escape_prefix = "../" * (depth + 1)
+    if f'href="{escape_prefix}' in html:
+        problems.append(f"{page}: broken relative href escaping site root ({escape_prefix})")
 
     # Each code block with markers must be followed by the list of notes.
     for block in re.finditer(r"<pre[^>]*>.*?</pre>", html, re.S):

@@ -1,22 +1,6 @@
 ---
 title: "Quick Start Guide: Deploy FreeBSD Containers in 5 Minutes"
 description: "Get started with Podman on FreeBSD. This guide walks you through host configuration, pf firewall setup, and deploying your first daemonless container in minutes."
-placeholders:
-  REGISTRY:
-    default: "GitHub Container Registry"
-    description: "Container Registry"
-  INTERFACE:
-    default: "em0"
-    description: "Network Interface"
-  PUID:
-    default: "1000"
-    description: "User ID"
-  PGID:
-    default: "1000"
-    description: "Group ID"
-  CONTAINER_CONFIG_ROOT:
-    default: "/containers"
-    description: "Config Path"
 ---
 
 # Quick Start
@@ -36,7 +20,7 @@ The project officially supports two primary runtimes. Choose the one that matche
 | **Primary Tool** | `podman` / `podman-compose` | `appjail` / `appjail-director` |
 | **Config Format** | Standard `compose.yaml` | `Director YAML` + `Makejail` |
 | **Networking** | CNI-based (Bridge, Host) | Native VNET, IP aliases, and virtual nets. |
-| **Privileges** | Root only (on FreeBSD) | Unprivileged via `doas` delegation. |
+| **Privileges** | Root on host (delegatable via doas) | Root on host (delegatable via doas) |
 
 ### Which should I choose?
 
@@ -47,9 +31,6 @@ Both are first-class citizens in the Daemonless ecosystem. Pick whichever fits y
 
 !!! info "Coexistence: Using Both Together"
     It is perfectly safe to follow both guides on the same host. They manage separate configurations and storage, and their naming conventions do not overlap.
-
-!!! tip "Customize Your Guide"
-    Scroll to [Interactive Configuration](#interactive-configuration) at the bottom to set your PUID, PGID, and paths. All commands will update automatically.
 
 ## Podman
 
@@ -95,14 +76,14 @@ echo 'fdesc /dev/fd fdescfs rw 0 0' >> /etc/fstab
 ```
 
 !!! warning "Load pf from the loader, not `kld_list`"
-    pf only reads `net.pf.filter_local` when it is enabled. At boot, `/etc/sysctl.conf` is applied before `kld_list` modules are loaded, so the setting fails silently and pf comes up without it. The symptom is that the host cannot reach its own containers on `localhost:<port>` after a reboot, while other machines on the network can. Loading pf from `/boot/loader.conf` makes the sysctl exist when `sysctl.conf` is read.
+    pf only reads `net.pf.filter_local` when it is enabled (needed for local jail traffic filtering). At boot, `/etc/sysctl.conf` is applied before `kld_list` modules are loaded, so the setting fails silently and pf comes up without it. Loading pf from `/boot/loader.conf` makes the sysctl exist when `sysctl.conf` is read. Note also that `pf` `rdr` rules in `cni-rdr/*` do not hairpin host loopback (`localhost`) connections even with `net.pf.filter_local=1`.
 
 #### 2. Configure Firewall (`pf.conf`)
-Add the following to `/etc/pf.conf`. Replace `@INTERFACE@` if your external interface is different.
+Add the following to `/etc/pf.conf`. Replace `em0` if your external interface is different.
 
 ```
 # Primary network interface
-ext_if=@INTERFACE@
+ext_if=em0
 
 # Podman container networking
 rdr-anchor "cni-rdr/*"
@@ -127,7 +108,7 @@ service podman start
 
 ### Container Storage & Volume Paths
 
-In Daemonless documentation and Compose examples, `@CONTAINER_CONFIG_ROOT@` (default `/containers`) is used as a clean convention for persistent application data (e.g., `/containers/tautulli` or `/containers/caddy`).
+In Daemonless documentation and Compose examples, `/containers` is used as a clean convention for persistent application data (e.g., `/containers/tautulli` or `/containers/caddy`).
 
 !!! tip "Placing Container Data Anywhere on FreeBSD"
     **`/containers` is not a mandatory or fixed path—it can be anywhere on your system that you prefer.**
@@ -155,9 +136,9 @@ We'll start with **Tautulli**, a lightweight Python app that doesn't require spe
 ```bash
 podman run -d --name tautulli \
   -p 8181:8181 \
-  -e PUID=@PUID@ -e PGID=@PGID@ \
-  -v @CONTAINER_CONFIG_ROOT@/tautulli:/config \
-  @REGISTRY@/tautulli:latest
+  -e PUID=1000 -e PGID=1000 \
+  -v /containers/tautulli:/config \
+  ghcr.io/daemonless/tautulli:latest
 ```
 
 Check the status:
@@ -165,7 +146,7 @@ Check the status:
 podman ps
 podman logs -f tautulli
 ```
-Open `http://<server>:8181` (or `http://localhost:8181` on the host itself). If `localhost` times out, see [pf.conf Setup](networking.md#pfconf-setup).
+Open `http://<server-ip>:8181` from another machine. Because `pf` `rdr` rules in `cni-rdr/*` do not hairpin host loopback (`localhost`) connections even with `net.pf.filter_local=1`, local checks from the host itself should target the container IP directly (for example via `podman inspect -f '{{.NetworkSettings.IPAddress}}' tautulli`); see [pf.conf Setup](networking.md#pfconf-setup).
 
 ### .NET Applications
 Applications like **Radarr** and **Sonarr** require the `allow.mlock` jail annotation to function correctly on FreeBSD.
@@ -174,9 +155,9 @@ Applications like **Radarr** and **Sonarr** require the `allow.mlock` jail annot
 podman run -d --name radarr \
   -p 7878:7878 \
   --annotation 'org.freebsd.jail.allow.mlock=true' \
-  -e PUID=@PUID@ -e PGID=@PGID@ \
-  -v @CONTAINER_CONFIG_ROOT@/radarr:/config \
-  @REGISTRY@/radarr:latest
+  -e PUID=1000 -e PGID=1000 \
+  -v /containers/radarr:/config \
+  ghcr.io/daemonless/radarr:latest
 ```
 
 ### Advanced Setup (Optional)
@@ -262,7 +243,7 @@ AppJail does not require any configuration, as it uses the default settings, but
 **/usr/local/etc/appjail/appjail.conf**:
 
 ```
-EXT_IF=@INTERFACE@
+EXT_IF=em0
 ```
 
 NAT and port forwarding require IP forwarding, so let's set it up:
@@ -322,7 +303,7 @@ The service points at it with `- template: !ENV '${PWD}/template.conf'` under `o
 Let's deploy a simple web application.
 
 ```console
-# mkdir -p -- "@CONTAINER_CONFIG_ROOT@/tautulli"
+# mkdir -p -- "/containers/tautulli"
 # appjail oci run \
     -Pd \
     -u root \
@@ -332,10 +313,10 @@ Let's deploy a simple web application.
     -o expose="8181:8181" \
     -o container="args:--pull" \
     -o ephemeral \
-    -o fstab="@CONTAINER_CONFIG_ROOT@/tautulli /config" \
-    -e PUID=@PUID@ \
-    -e PGID=@PGID@ \
-        @REGISTRY@/tautulli:latest tautulli
+    -o fstab="/containers/tautulli /config" \
+    -e PUID=1000 \
+    -e PGID=1000 \
+        ghcr.io/daemonless/tautulli:latest tautulli
 ...
 [00:00:54] [ info  ] [tautulli] Detached: pid:97368, log:jails/tautulli/container/2026-03-22.log
 # appjail jail list -j tautulli
@@ -368,7 +349,7 @@ Access the UI at `http://10.0.0.3:8181`
 5. `-o virtualnet=":<random> default" -o nat -o expose="8181:8181"`: Network options. In this case, we chose to use Virtual Networks.
 6. `-o container="args:--pull"`: Let's pull the image every time `buildah(1)` detects changes, so that AppJail always runs the jail using the latest image.
 7. `-o ephemeral`: Mark this jail as ephemeral, so that when it stops (or starts, in the event of a power outage on the computer), AppJail will destroy it.
-8. `@REGISTRY@/tautulli:latest tautulli`: The image, tag, and the jail name. The tag is optional.
+8. `ghcr.io/daemonless/tautulli:latest tautulli`: The image, tag, and the jail name. The tag is optional.
 
 ### AppJail Director
 
@@ -391,13 +372,13 @@ services:
     oci:
       user: root
       environment:
-        - PUID: @PUID@
-        - PGID: @PGID@
+        - PUID: 1000
+        - PGID: 1000
     volumes:
       - config: /config
 volumes:
   config:
-    device: '@CONTAINER_CONFIG_ROOT@/tautulli'
+    device: '/containers/tautulli'
 ```
 
 **Makejail**:
@@ -406,7 +387,7 @@ volumes:
 ARG tag=latest
 
 OPTION overwrite=force
-OPTION from=@REGISTRY@/tautulli:${tag}
+OPTION from=ghcr.io/daemonless/tautulli:${tag}
 ```
 
 **.env**:
@@ -461,7 +442,7 @@ makejail.log		oci-environment.log	oci-user.log		start.log
     AppJail can be integrated with a third-party DNS server, and we can configure that server to read a `hosts(5)` file modified by `appjail-dns(8)`. Our first-class citizen is `dns/dnsmasq`, so let’s set it up. Before doing so, keep in mind that our `resolv.conf(5)` must point to an IP address where DNSMasq can receive packets, but the problem is that if we use a dynamic IP address, this can be problematic. To create a more deterministic environment, we’ll create an `if_tap(4)` interface and set a static IP address, so that our jails point to DNSMasq using that IP address.
 
     ```bash
-    sysrc cloned_interfaces="tap0"
+    sysrc cloned_interfaces+="tap0"
     sysrc ifconfig_tap0_name="ajdns"
     sysrc ifconfig_ajdns="inet 172.0.0.1/32"
     service netif cloneup
@@ -474,9 +455,10 @@ makejail.log		oci-environment.log	oci-user.log		start.log
     nameserver 172.0.0.1
     ```
 
-    Let's configure DNSMasq and `appjail-dns` rc script.
+    Let's install and configure DNSMasq and the `appjail-dns` rc script. Note that `dnsmasq` should be started after the virtualnet bridge exists (or restarted with `service dnsmasq restart` once created).
 
     ```bash
+    pkg install dnsmasq
     sysrc appjail_dns_enable="YES"
     sysrc dnsmasq_enable="YES"
     sysrc dnsmasq_conf="/usr/local/share/appjail/files/dnsmasq.conf"
@@ -484,7 +466,6 @@ makejail.log		oci-environment.log	oci-user.log		start.log
     service dnsmasq start
     service appjail-dns start
     cp /usr/local/etc/appjail/resolv.conf /etc/resolv.conf
-    chflags schg /etc/resolv.conf
     ```
 
     To test our configuration, simply use a jail's name as the hostname and try to resolve it using a tool like `host(1)`.
@@ -512,10 +493,6 @@ makejail.log		oci-environment.log	oci-user.log		start.log
     See also: [DNS on AppJail Handbook](https://appjail.readthedocs.io/en/latest/networking/DNS/).
 
 ---
-
-## Interactive Configuration
-
-<div class="placeholder-settings-panel"></div>
 
 ## Next Steps
 - [Available Images](../images/index.md) — Full image fleet

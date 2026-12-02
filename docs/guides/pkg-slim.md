@@ -157,7 +157,7 @@ After enabling `pkg-slim` in an image, verify both package integrity and runtime
    ```sh
    pkg-slim status
    ```
-   All three default tiers (`10-docs.conf`, `20-dev.conf`, `30-toolchain.conf`) report 50 active patterns.
+   All three default tiers (`10-docs.conf`, `20-dev.conf`, `30-toolchain.conf`) report 64 active patterns.
 
 2. **Check package checksums:**
    ```sh

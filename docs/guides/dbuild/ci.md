@@ -25,20 +25,17 @@ graph TD
     B --> C[dbuild test]
     C -->|Pass| D{PR?}
     C -->|Fail| E[Abort]
-    D -->|No| F[dbuild push]
+    D -->|No| F["dbuild sbom (--embed --format all)"]
     D -->|Yes| G[Done]
-    F --> H[dbuild sbom]
-    F --> I[dbuild manifest]
+    F --> H[dbuild push]
     H --> G
-    I --> G
 ```
 
-1. **Prepare** (Optional, with `--prepare`): Installs tools and configures networking.
-2. **Build**: Builds all variants; exits immediately on failure.
-3. **Test**: Runs [Container Integration Tests (CIT)](cit.md) for all variants.
-4. **PR Check**: If a Pull Request is detected, the pipeline stops (skips push/sbom).
-5. **Push**: Tags and pushes images to the registry and mirrors to Docker Hub.
-6. **Post-Push**: Generates SBOMs and multi-arch manifests.
+1. **Build**: Builds all variants; exits immediately on failure.
+2. **Test**: Runs [Container Integration Tests (CIT)](cit.md) for all variants.
+3. **PR Check**: If a Pull Request is detected, the pipeline stops (skips SBOM and push).
+4. **SBOM**: Generates CycloneDX and SPDX SBOMs (`--format all`) and embeds them into `/usr/share/sbom/` inside the image (`--embed`) before pushing.
+5. **Push**: Tags and pushes images (with embedded SBOMs) to the registry and mirrors to Docker Hub (`ci-run` does not call `dbuild manifest`).
 
 ### Example GitHub Action Step
 
@@ -50,7 +47,7 @@ graph TD
     usesh: true
     run: |
       pkg install -y sysutils/py-dbuild
-      dbuild ci-run --prepare
+      dbuild ci-run
 ```
 
 ---
@@ -79,22 +76,6 @@ See the [Linux Pre-Build guide](linux-pre-build.md) for the full implementation 
 ## Debugging Failed Runs
 
 When a build fails in CI and the job log is not enough, re-running with debug logging keeps the FreeBSD VM open over VNC with a one-time password encrypted to your GitHub SSH keys. See [Debugging a Failed CI Build](debugging-ci.md).
-
----
-
-## CI Environment Setup
-
-`dbuild ci-prepare` installs everything needed to build on a fresh FreeBSD VM. It requires **root** privileges.
-
-1. Configures the FreeBSD `latest` package repository.
-2. Installs `podman`, `buildah`, `skopeo`, `jq`, `trivy`, and `python3`.
-3. Installs `ocijail` 0.5.0+ (required for jail annotations like `allow.mlock`).
-4. Cleans stale container state.
-5. Loads the `pf` kernel module and enables IP forwarding.
-
-```bash
-doas dbuild ci-prepare --compose
-```
 
 ---
 

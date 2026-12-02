@@ -9,15 +9,15 @@ This document analyzes the current state of **Daemonless** in relation to the [O
 
 ## 1. Executive Summary
 
-**Status:** `compliant-via-extension` (Standard in `ocijail` 0.5.0+)
+**Status:** `compliant-via-extension` (Standard in `ocijail` 0.6.0+)
 
-Daemonless images are fully OCI-compliant. As of `ocijail` 0.5.0, the runtime environment natively supports critical FreeBSD features (like `mlock` for .NET apps) via standard OCI Annotations and the OCI v1.3.0 `freebsd` object.
+Daemonless images are fully OCI-compliant. As of `ocijail` 0.6.0, the runtime environment natively supports critical FreeBSD features (like `mlock` for .NET apps) via standard OCI Annotations and the OCI v1.3.0 `freebsd` object.
 
 The previous requirement for a custom patch is obsolete. Our annotation-based approach (`org.freebsd.jail.*`) is now the standard mechanism for passing FreeBSD-specific jail parameters through generic OCI generators like Podman.
 
 ## 2. OCI v1.3.0: The FreeBSD Spec
 
-The specification adds a dedicated `freebsd` object to the runtime configuration (`config.json`). This eliminates the need for overloading generic fields. `ocijail` 0.5.0+ fully supports this structure.
+The specification adds a dedicated `freebsd` object to the runtime configuration (`config.json`). This eliminates the need for overloading generic fields. `ocijail` 0.6.0+ fully supports this structure.
 
 ### Key Schema Changes
 
@@ -53,7 +53,7 @@ The toolchain has caught up with the specification.
 ### The Components
 
 1.  **The Runtime (`ocijail`):** Reads `config.json` -> Creates Jail.
-    *   **Status:** Native support for `freebsd` object and `org.freebsd.jail.*` annotations since version 0.5.0.
+    *   **Status:** Native support for `freebsd` object and `org.freebsd.jail.*` annotations (Baseline: `ocijail` 0.6.0+).
 2.  **The Generator (`podman`/`conmon`):** Users run commands -> Generates `config.json`.
     *   *Current:* Podman generates a generic OCI config. It does not yet natively emit the `freebsd` object from CLI flags.
     *   *Solution:* Users continue to use `--annotation` which `ocijail` now handles natively.
@@ -67,7 +67,7 @@ Therefore, our **Annotation mechanism** (`org.freebsd.jail.*`) remains the prima
 ## 4. Roadmap Status
 
 ### Phase 1: Support v1.3.0 in `ocijail` (Completed)
-`ocijail 0.5.0` supports both the legacy Annotations and the new `freebsd` JSON object.
+`ocijail 0.6.0+` supports both the legacy Annotations and the new `freebsd` JSON object.
 
 ### Phase 2: Bridge the Gap (Completed)
 `ocijail` natively translates `org.freebsd.jail.*` annotations into the internal jail parameters. This makes the runtime "future-proof" while remaining compatible with today's Podman.
@@ -77,9 +77,9 @@ Work continues with the upstream Podman/FreeBSD team to allow mapping CLI flags 
 
 ## 5. Action Items for Daemonless
 
-1.  **Docs:** (Updated) Documentation now reflects `ocijail 0.5.0` as the baseline.
+1.  **Docs:** (Updated) Documentation now reflects `ocijail 0.6.0+` as the baseline.
 2.  **Patch:** (Retired) The custom patch is no longer maintained; users are directed to the official package.
-3.  **Testing:** Verified that `ocijail` 0.5.0+ runs all Daemonless images without modification.
+3.  **Testing:** Verified that `ocijail` 0.6.0+ runs all Daemonless images without modification.
 
 ## 6. Image Labels & Metadata
 
@@ -93,13 +93,13 @@ We correctly use standard namespaces:
 *   `org.opencontainers.image.licenses`
 *   `io.daemonless.*` (Custom namespace for specific metadata)
 
-### Recommendation: Add Dynamic Labels
+### Dynamic Build Labels
 
-To reach "Gold Standard" compliance, the build pipeline (`build.sh`) should be updated to inject dynamic build-time metadata:
+`dbuild` stamps `org.opencontainers.image.version` automatically at build time. To reach full "Gold Standard" compliance, `dbuild` can also inject additional dynamic build-time metadata:
 
 *   `org.opencontainers.image.created`: RFC 3339 date/time of the build.
 *   `org.opencontainers.image.revision`: Git commit SHA of the source code.
-*   `org.opencontainers.image.version`: The semantic version of the packaged application.
+*   `org.opencontainers.image.version`: The semantic version of the packaged application (stamped automatically by `dbuild`).
 
 This allows tools (like Renovate, Watchtower, or generic OCI scanners) to better understand the image lineage without pulling it.
 

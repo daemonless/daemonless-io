@@ -5,7 +5,7 @@ description: "Solve container permission issues on FreeBSD. Configure PUID and P
 
 # Permissions (PUID/PGID)
 
-All daemonless containers support running as a non-root user via `PUID` and `PGID` environment variables.
+Most daemonless application containers support running as a non-root user via `PUID` and `PGID` environment variables (exceptions include root-required network services like Caddy or AdGuard Home and base/language images).
 
 ## The Problem
 
@@ -86,4 +86,4 @@ For NFS, ensure the UID/GID matches across systems. All daemonless containers de
 - **Internal User:** Application runs as `bsd`, dropped to with `dsu bsd`
 - **Default:** If no variables provided, defaults to `PUID=1000` and `PGID=1000`
 - **Implementation:** Handled by `/daemonless/init.d/10-usermod` before the app starts
-- **Running as another user:** with `podman run --user UID:GID` (or Kubernetes `runAsUser`) there is no remap; the app runs as that user, and `/config` must already be writable by it
+- **Running as another user:** With `podman run --user UID:GID` (or Kubernetes `runAsUser`) on `base-exec` images, there is no `PUID`/`PGID` remap; the app runs directly as that user, and `/config` must already be writable by it. This does not apply to `base-rcd` multi-service images, whose `/init` starts as root to launch `rcd` and drops privileges per service via `dsu`.

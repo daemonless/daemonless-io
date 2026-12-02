@@ -20,7 +20,7 @@ help:
 	@echo "Usage: make [target]"
 	@echo ""
 	@echo "Targets:"
-	@echo "  fetch          Clone/update all image repositories (requires 'gh' CLI)"
+	@echo "  fetch          Clone/update all image repositories (uses GitHub API + git)"
 	@echo "  generate       Run all documentation generators"
 	@echo "  build          Build the static site using Zensical"
 	@echo "  serve          Preview the build at :8001"

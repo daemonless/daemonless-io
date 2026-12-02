@@ -187,41 +187,48 @@ If `.daemonless/compose.yaml` is absent when `compose: true` is set, the test fa
 
 ## Testing Backends
 
-By default, `dbuild test` runs the container using **Podman**. For images deployed to FreeBSD jails, you can also test with **AppJail** to validate behavior in a real jail context.
+By default, `dbuild test` runs **Podman** and (when enabled and installed) **AppJail** (`--backend all`). You can also target a specific backend, including **Kubernetes** (`--backend k8s`) for cluster node testing.
 
 ```bash
-# Test with Podman only (default)
+# Default: Podman and AppJail (when enabled and installed)
 dbuild test
+
+# Test with Podman only
+dbuild test --backend podman
 
 # Test with AppJail only
 dbuild test --backend appjail
 
-# Test with both Podman and AppJail
+# Test with Kubernetes only (on a cluster node, against the registry image)
+dbuild test --backend k8s
+
+# Explicitly run both Podman and AppJail
 dbuild test --backend all
 ```
 
 ### AppJail Backend
 
-When `--backend appjail` is used, dbuild runs the container via `appjail oci run` instead of `podman run`. This exercises the full jail stack:
+When the AppJail backend runs, dbuild runs the container via `appjail oci run` instead of `podman run`. This exercises the full jail stack:
 
 - **`appjail oci run`** — starts an OCI jail directly from local Podman image storage
 - **Shared host network** — the jail is reachable at `127.0.0.1` on the configured port
 - **Jail isolation** — syscall restrictions, mount namespaces, and jail annotations all apply
 
-AppJail backend is automatically selected when the image has `appjail: true` in `compose.yaml` and AppJail is installed on the host. If AppJail is configured but not installed, dbuild emits a warning and falls back to Podman — it does not error.
+AppJail is enabled **by default** unless `appjail: false` is set in `compose.yaml` (it is skipped when `cit.mode` is `command` or when `x-daemonless.appjail.depends_on` declares sidecars). If AppJail is enabled but not installed on the host, dbuild emits a warning and falls back to Podman only — it does not error.
 
 !!! note
-    `compose: true` is Podman-only. AppJail does not support multi-container stacks via compose, so the AppJail backend is skipped when `compose: true` is set.
+    `compose: true` is Podman-only (or `--backend k8s` for stack-only repos). AppJail does not support multi-container stacks via `appjail oci run`, so the AppJail backend is skipped when `compose: true` or `appjail.depends_on` is set.
 
 ### Overriding Generated AppJail Files
 
-`dbuild generate` produces three AppJail deployment files from bundled templates:
+`dbuild appjail-bundle` produces **four** AppJail deployment files from bundled templates into `--out` (default `./appjail`):
 
 | File | Purpose |
 |------|---------|
 | `Makejail` | Jail build instructions (image source, `allow.*` params) |
 | `appjail-director.yml` | Director deployment descriptor (networking, volumes, env) |
 | `.env` | Environment variable defaults for director |
+| `template.conf` | AppJail jail configuration template |
 
 If an image needs custom content in any of these files, place the override in `.daemonless/appjail/`:
 
@@ -230,7 +237,8 @@ If an image needs custom content in any of these files, place the override in `.
 └── appjail/
     ├── Makejail              # replaces generated Makejail
     ├── appjail-director.yml  # replaces generated director config
-    └── .env                  # replaces generated env defaults
+    ├── .env                  # replaces generated env defaults
+    └── template.conf         # replaces generated jail template
 ```
 
 Any file found in `.daemonless/appjail/` is copied as-is; files not present fall back to the auto-generated template. Partial overrides are fine — you can override just `Makejail` and let the rest render from templates.
@@ -241,7 +249,8 @@ Any file found in `.daemonless/appjail/` is copied as-is; files not present fall
 |---------|---------|---------|
 | `podman` | `podman run` | Standard containers, all hosts |
 | `appjail` | `appjail oci run` | Jail-deployed images on FreeBSD |
-| `all` | Both | Full validation before release |
+| `k8s` | Kubernetes (`kubectl`) | Cluster node validation against the registry image (or `compose: true` stacks) |
+| `all` | Podman + AppJail | Default; full local validation before release |
 
 ## Jail Annotations
 

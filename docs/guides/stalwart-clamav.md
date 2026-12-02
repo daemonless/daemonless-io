@@ -50,20 +50,20 @@ name: mail
 
 services:
   clamav:
-    image: @REGISTRY@/clamav:latest
+    image: ghcr.io/daemonless/clamav:latest
     container_name: clamav
     restart: always
     environment:
-      - PUID=@PUID@
-      - PGID=@PGID@
+      - PUID=1000
+      - PGID=1000
       - TZ=UTC
     volumes:
-      - @CONTAINER_CONFIG_ROOT@/clamav:/config
+      - /containers/clamav:/config
     # No published ports: only Stalwart talks to ClamAV, over the compose
     # network. clamd and the milter have no authentication.
 
   stalwart:
-    image: @REGISTRY@/stalwart:latest
+    image: ghcr.io/daemonless/stalwart:latest
     container_name: stalwart
     restart: always
     environment:
@@ -71,7 +71,7 @@ services:
       - ADMIN_SECRET=changeme
       - ENABLE_V4PROXY=true
     volumes:
-      - @CONTAINER_CONFIG_ROOT@/stalwart:/config
+      - /containers/stalwart:/config
     ports:
       - "25:25"
       - "465:465"
@@ -84,14 +84,13 @@ services:
 ```
 
 ```bash
-mkdir -p @CONTAINER_CONFIG_ROOT@/clamav @CONTAINER_CONFIG_ROOT@/stalwart
+mkdir -p /containers/clamav /containers/stalwart
 podman-compose up -d
 ```
 
-## 2. Wait for the first signature download
+## 2. Wait for ClamAV to start
 
-On its first start, `freshclam` downloads the full signature database (a few
-hundred MB) into `@CONTAINER_CONFIG_ROOT@/clamav/db`. clamd and the milter wait for it:
+The image ships a bundled signature database that is copied into `/containers/clamav/db` on first start so `clamd` can begin scanning within seconds while `freshclam` brings it up to date in the background:
 
 ```bash
 podman logs -f clamav
@@ -174,7 +173,7 @@ header.
 
 ## Tuning
 
-The milter's settings are in `@CONTAINER_CONFIG_ROOT@/clamav/clamav-milter.conf`,
+The milter's settings are in `/containers/clamav/clamav-milter.conf`,
 written on first start. Edit it and restart the container.
 
 | Option | Image default | Notes |

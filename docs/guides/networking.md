@@ -34,6 +34,9 @@ podman run -d \
 Add to `/etc/pf.conf`:
 
 ```
+# Primary network interface (replace em0 with your interface)
+ext_if="em0"
+
 # Podman container networking
 rdr-anchor "cni-rdr/*"
 nat-anchor "cni-rdr/*"
@@ -52,7 +55,7 @@ sysrc pf_enable=YES
 service pf restart
 ```
 
-pf only reads `net.pf.filter_local` when it is enabled, and `/etc/sysctl.conf` is applied before `kld_list` loads modules. Load pf from `/boot/loader.conf` so the setting takes effect at boot; otherwise the host cannot reach its own containers on `localhost` after a reboot.
+pf only reads `net.pf.filter_local` when it is enabled, and `/etc/sysctl.conf` is applied before `kld_list` loads modules. Load pf from `/boot/loader.conf` so local jail traffic filtering takes effect at boot. Note that `pf` `rdr` does not redirect host loopback (`localhost:<port>`) traffic even with `net.pf.filter_local=1`—local probes from the host should target the container IP directly via `podman inspect -f '{{.NetworkSettings.IPAddress}}' <container>`.
 
 `sysctl net.pf.filter_local` can read `1` while pf is still ignoring it. It is active when `pfilctl heads` lists `pf:default-out` under `inet-local`.
 
@@ -94,7 +97,7 @@ podman run -d --name gitea \
 
 ### Use Cases
 
-- Applications managing their own network interfaces or routing (WireGuard, Gitea)
+- Applications managing their own network interfaces or routing (WireGuard, Tailscale)
 - Higher isolation than bridge mode
 
 ### Limitations
@@ -137,6 +140,9 @@ The `cni-dnsname` plugin enables containers to resolve each other by name (e.g.,
 pkg install cni-dnsname
 ```
 
+!!! note "Recreate existing networks"
+    Existing Podman networks (including the default `podman` network) are not updated automatically. Recreate them after installing `cni-dnsname` so DNS is wired into them.
+
 #### Verify Installation
 
 ```bash
@@ -164,7 +170,7 @@ Or create a network with static IPs in your compose file. More complex but avoid
 
 ## LAN & VLAN Networking (`cni-epair`)
 
-For services that require a direct Layer 2 address on a physical LAN or 802.1Q VLAN subnet (UniFi controller adoption, Home Assistant mDNS discovery, or dedicated service VLANs), attach the container through the [`cni-epair`](https://github.com/daemonless/cni-epair) plugin (`pkg install cni-epair`) using DHCP or a static CIDR on a host interface or VLAN parent (such as `igb0` or `vlan20`). Note that DHCP mode requires `dhclient` inside the image.
+For services that require a direct Layer 2 address on a physical LAN or 802.1Q VLAN subnet (UniFi controller adoption, Home Assistant mDNS discovery, or dedicated service VLANs), attach the container through the [`cni-epair`](https://github.com/daemonless/cni-epair) plugin (`pkg install cni-epair`) using DHCP or a static CIDR on a host interface or VLAN parent (such as `igb0` or `vlan20`). In DHCP mode, `cni-epair` runs `dhclient` on the **host** before moving the `epair` into the jail, so nothing runs inside the container (only AppJail DHCP jails require in-jail `dhclient`).
 
 For friendly `.local` hostnames and automatic HTTPS across bridge or LAN containers without exposing raw port numbers, pair with the [Daemonless Reverse Proxy](../reverse-proxy/index.md) appliance. See [fjord's networking guide](https://fjord.daemonless.io/networking/) for automated bridge, LAN/VLAN, and reverse-proxy setup.
 
@@ -172,8 +178,8 @@ For friendly `.local` hostnames and automatic HTTPS across bridge or LAN contain
 
 | Feature | Bridge (Default) | Host | VNET |
 |---------|------------------|------|------|
-| **IP Address** | Private (10.88.x.x) | Shared with Host | Private (10.88.x.x) |
+| **IP Address** | Private (10.88.x.x) | Shared with Host | Own stack (bridged to LAN or NATed) |
 | **Port Mapping** | Supported (`-p`) | Not needed | Not supported |
 | **Isolation** | High | Low | Very High |
 | **Best For** | Most Apps | Network Discovery | VPNs / High Isolation |
-| **pf Required** | Yes | No | Yes |
+| **pf Required** | Yes | No | Depends (No if bridged to LAN, Yes if NATed) |

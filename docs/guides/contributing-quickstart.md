@@ -74,8 +74,8 @@ Daemonless uses a standardized toolchain. Choose your path below:
     dbuild init
     ```
     2. **Configure Metadata:** Edit `compose.yaml` to define the `x-daemonless` metadata (title, category, ports, volumes, etc.).
-    3. **Edit the Containerfiles:** Define how your app installs and runs in `Containerfile` and `Containerfile.pkg`. See [Containerfile Patterns](development.md#containerfile-patterns).
-    4. **Fetch Assets & Generate Docs:** Run `dbuild logo` (used in the app grid), `dbuild screenshot` (used on the website to showcase the app), and `dbuild baseline` (used for CIT visual regression tests) to pull down the app's visual assets. Then, run `dbuild generate` to auto-generate the `README.md` and inject labels into the Containerfiles.
+    3. **Edit the Containerfiles:** Define how your app installs and runs in `Containerfile.j2` and `Containerfile.pkg.j2`. See [Containerfile Patterns](development.md#containerfile-patterns).
+    4. **Fetch Assets & Generate Docs:** Run `dbuild logo <SOURCE>` (used in the app grid) and `dbuild screenshot <URL>` (used on the website to showcase the app) to pull down the app's visual assets. Then, run `dbuild generate` to auto-generate `README.md` and render `Containerfile` / `Containerfile.pkg` from the `.j2` templates.
     5. **Configure testing:** Edit `.daemonless/config.yaml` to define how the image should be tested.
 
 === "Update an Existing Image"
@@ -86,18 +86,24 @@ Daemonless uses a standardized toolchain. Choose your path below:
     git clone https://github.com/YOUR_USERNAME/radarr
     cd radarr
     ```
-    3. **Make your changes:** Edit `compose.yaml` (if modifying metadata), the `Containerfile`, or the scripts under `root/daemonless/` (the launcher in `libexec/`, setup in `init.d/`). Always run `dbuild generate` after modifying `compose.yaml`.
+    3. **Make your changes:** Edit `compose.yaml` (if modifying metadata), `Containerfile.j2`, or the service files (`root/daemonless/libexec/` and `root/daemonless/init.d/` on `base-exec`, plus `root/usr/local/etc/rcd.d/*.ucl` on `base-rcd` multi-service images). Always run `dbuild generate` after modifying `compose.yaml`.
 
 ---
 
 ## 3. Build & Test Loop
 
-We use **CIT** (Container Integration Testing) to ensure every image works natively on FreeBSD. 
+We use **CIT** (Container Integration Testing) to ensure every image works natively on FreeBSD.
 
 Build your image locally:
 
 ```bash { linenums="0" }
 dbuild build
+```
+
+For web UI images using `mode: screenshot`, capture a baseline screenshot after building:
+
+```bash { linenums="0" }
+dbuild baseline
 ```
 
 Run the automated tests:
@@ -112,7 +118,7 @@ dbuild test
 To manually verify your image, run it with Podman:
 
 ```bash { linenums="0" }
-podman run -d --name test-app -p 8080:8080 localhost/YOUR_IMAGE:build-latest
+podman run -d --name test-app -p 8080:8080 ghcr.io/<owner>/YOUR_IMAGE:build-latest
 ```
 
 ---
@@ -127,7 +133,7 @@ Before you open a Pull Request, run through this checklist to ensure a smooth re
 - [ ] **Metadata Sync:** `dbuild generate` has been run to sync `compose.yaml` metadata into `Containerfile`, `Containerfile.pkg`, and `README.md`.
 - [ ] **Permissions:** The app runs as `bsd`, not root: on base-exec `/init` drops to it before running `CMD`; on base-rcd each unit's launcher uses `exec dsu bsd ...`.
 - [ ] **Testing:** `.daemonless/config.yaml` is configured and `dbuild test` passes locally.
-- [ ] **CI Pipeline:** `.github/workflows/` is present and configured (Woodpecker is maintained as a fallback Plan B).
+- [ ] **CI Pipeline:** `.github/workflows/` is present and configured.
 - [ ] **AI policy:** if you used a coding agent, the PR description is in your own words and you can explain every line of the diff — see the [LLM / AI Contribution Policy](llm-policy.md).
 
 ### How to Submit
@@ -143,7 +149,7 @@ Before you open a Pull Request, run through this checklist to ensure a smooth re
 To keep the fleet consistent, adhere to these core rules:
 
 *   **Use `fetch`:** FreeBSD provides `fetch` in the base system. Do not install or use `curl`/`wget` unless absolutely necessary.
-*   **Clean Caches:** Always clean up after installing packages: `pkg clean -ay && rm -rf /var/cache/pkg/*`.
+*   **Clean Caches:** Always clean up after installing packages: `pkg clean -ay && rm -rf /var/cache/pkg/* /var/db/pkg/repos/*`.
 *   **Permissions:** Use `chown -R bsd:bsd /config /app` in your Containerfile.
 *   **Configuration:** Always use `/config` as the persistent volume mount point.
 

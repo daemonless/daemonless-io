@@ -20,14 +20,13 @@ If you're building FreeBSD container images, `dbuild` provides a standardized, h
 
 ## 1. Prerequisites
 
-- **FreeBSD 14+ or 15+**
+- **FreeBSD 15+**
 - `dbuild` and Podman installed:
 
 ```bash
 pkg install sysutils/py-dbuild
 ```
 - A **GitHub account** (for pushing images via `ghcr.io`)
-- **Optional:** A Woodpecker CI instance for self-hosted builds.
 
 ---
 
@@ -56,7 +55,11 @@ traefik/
 ├── Containerfile.j2            # Template for :latest (upstream binary)
 ├── Containerfile.pkg.j2        # Template for :pkg and :pkg-latest
 └── root/
-    ├── etc/services.d/traefik/run # s6 service supervisor script
+    ├── daemonless/
+    │   ├── init.d/
+    │   │   └── 20-traefik      # Setup script run as root before start
+    │   └── libexec/
+    │       └── traefik         # Launcher script (CMD)
     └── healthz                 # Optional health check script
 ```
 
@@ -109,15 +112,24 @@ services:
 Replace the placeholder download logic with Traefik's real GitHub releases:
 
 ```dockerfile
-ARG BASE_VERSION=15
-FROM ghcr.io/daemonless/base:${BASE_VERSION}
+ARG BASE_VERSION=15.1
+FROM ghcr.io/daemonless/base-exec:${BASE_VERSION}
 
 ARG UPSTREAM_URL="https://api.github.com/repos/traefik/traefik/releases/latest"
 ARG UPSTREAM_JQ=".tag_name"
 
-# [dbuild] labels will be automatically injected here
+# `dbuild generate` renders Jinja2 {{ ... }} placeholders from compose.yaml
+LABEL org.opencontainers.image.title="{{ title }}" \
+      org.opencontainers.image.description="{{ description }}" \
+      org.opencontainers.image.source="{{ repo_url }}" \
+      org.opencontainers.image.url="{{ web_url }}" \
+      io.daemonless.category="{{ category }}" \
+      io.daemonless.port="{{ ports[0].port }}" \
+      io.daemonless.upstream-url="${UPSTREAM_URL}" \
+      io.daemonless.upstream-jq="${UPSTREAM_JQ}"
 
-RUN pkg update && pkg install -y ca_root_nss jq && pkg clean -ay
+RUN pkg update && pkg install -y ca_root_nss jq && \
+    pkg clean -ay && rm -rf /var/cache/pkg/* /var/db/pkg/repos/*
 
 # Fetch version and binary using 'fetch' (FreeBSD native)
 RUN TRAEFIK_VERSION=$(fetch -qo - "${UPSTREAM_URL}" | jq -r "${UPSTREAM_JQ}") && \
@@ -131,6 +143,9 @@ RUN TRAEFIK_VERSION=$(fetch -qo - "${UPSTREAM_URL}" | jq -r "${UPSTREAM_JQ}") &&
 RUN mkdir -p /config && chown -R bsd:bsd /config
 
 COPY root/ /
+RUN chmod +x /daemonless/libexec/traefik /daemonless/init.d/*
+
+CMD ["/daemonless/libexec/traefik"]
 ```
 
 ---
@@ -192,7 +207,7 @@ dbuild generate
 dbuild build
 
 # Build all variants defined in .daemonless/config.yaml
-dbuild build --variant latest --variant pkg --variant pkg-latest
+dbuild build --variants latest,pkg,pkg-latest
 
 # Build all variants in parallel
 dbuild build -p

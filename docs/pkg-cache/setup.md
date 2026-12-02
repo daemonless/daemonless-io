@@ -62,7 +62,7 @@ zfs create \
 === ":material-sail-boat: fjord"
 
     1. Open **[fjord](https://fjord.daemonless.io)** and select **Daemonless pkg cache** from the catalog.
-    2. Set `/config` and `/cache` paths, adjust `PKG_CACHE_SIZE` if needed, and turn on any Linux repository switches (`PKG_CACHE_APT`, `PKG_CACHE_DNF`, `PKG_CACHE_APK`, `PKG_CACHE_PACMAN`).
+    2. Set `/config` and `/cache` paths, adjust `PKG_CACHE_SIZE` if needed, and optionally disable any Linux repository switches you don't use (`PKG_CACHE_APT`, `PKG_CACHE_DNF`, `PKG_CACHE_APK`, `PKG_CACHE_PACMAN` default to `true`).
     3. Click **Install** and open `http://<host-ip>/`.
 
 === ":podman-podman: Podman Compose, AppJail, and Bastille"
@@ -108,10 +108,10 @@ All configuration uses environment variables checked at startup (`20-pkg-cache-i
 
 | Variable | Default | Description |
 | :--- | :--- | :--- |
-| `PKG_CACHE_APT` | `false` | Cache `apt` repositories (Debian and Ubuntu) under `/debian/`, `/debian-security/`, `/ubuntu/`, `/ubuntu-security/`, and `/ubuntu-ports/`: `true` or `false`. |
-| `PKG_CACHE_DNF` | `false` | Cache `dnf` repositories (Fedora and EPEL) under `/fedora/` and `/epel/`: `true` or `false`. |
-| `PKG_CACHE_APK` | `false` | Cache Alpine's `apk` repositories under `/alpine/`: `true` or `false`. |
-| `PKG_CACHE_PACMAN` | `false` | Cache Arch Linux's `pacman` repositories under `/archlinux/`: `true` or `false`. |
+| `PKG_CACHE_APT` | `true` | Cache `apt` repositories (Debian and Ubuntu) under `/debian/`, `/debian-security/`, `/ubuntu/`, `/ubuntu-security/`, and `/ubuntu-ports/`: `true` or `false`. |
+| `PKG_CACHE_DNF` | `true` | Cache `dnf` repositories (Fedora and EPEL) under `/fedora/` and `/epel/`: `true` or `false`. |
+| `PKG_CACHE_APK` | `true` | Cache Alpine's `apk` repositories under `/alpine/`: `true` or `false`. |
+| `PKG_CACHE_PACMAN` | `true` | Cache Arch Linux's `pacman` repositories under `/archlinux/`: `true` or `false`. |
 | `PKG_DEBIAN_UPSTREAM` | `https://deb.debian.org/debian` | Debian mirror for `/debian/`, as a URL base. |
 | `PKG_DEBIAN_SECURITY_UPSTREAM` | `https://deb.debian.org/debian-security` | Debian security mirror for `/debian-security/`, as a URL base. |
 | `PKG_UBUNTU_UPSTREAM` | `https://archive.ubuntu.com/ubuntu` | Ubuntu mirror for `/ubuntu/` (`amd64`), as a URL base, e.g. `https://us.archive.ubuntu.com/ubuntu`. |
