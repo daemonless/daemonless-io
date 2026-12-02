@@ -75,6 +75,7 @@ nav = [
       { "Networking & VLANs" = "guides/networking.md" },
       { "ZFS Storage" = "guides/zfs.md" },
       { "Hardware Transcoding" = "guides/hardware-transcoding.md" },
+      { "Image Tagging" = "guides/tagging.md" },
       { "Updates & Maintenance" = "guides/operations.md" },
     ] },
     { "Architecture & Security" = [
@@ -83,20 +84,20 @@ nav = [
       { "Philosophy" = "philosophy.md" },
     ] },
     { "Troubleshooting" = [
+      { "FreeBSD Container Troubleshooting" = "guides/troubleshooting.md" },
       { "Stalwart & ClamAV Integration" = "guides/stalwart-clamav.md" },
     ] },
     { "Community" = "community.md" },
-    { "LLM / AI Policy" = "guides/llm-policy.md" },
   ] },
   { "Porting & dbuild" = [
     { "Contributor Quickstart" = "guides/contributing-quickstart.md" },
-    { "Development Guide" = "guides/development.md" },
     { "Service Anatomy" = "guides/service-anatomy.md" },
+    { "Development Guide" = "guides/development.md" },
     { "Image Slimming (pkg-slim)" = "guides/pkg-slim.md" },
     { "Stack Choices" = "guides/stack-choices.md" },
-    { "Image Tagging" = "guides/tagging.md" },
     { "OCI Compliance" = "guides/oci-compliance.md" },
     { "AI-Assisted Porting" = "guides/ai-assisted-porting.md" },
+    { "LLM / AI Policy" = "guides/llm-policy.md" },
     { "dbuild Toolchain" = [
       { "Overview" = "guides/dbuild/index.md" },
       { "Building Your First Image" = "guides/dbuild/workflow.md" },
@@ -207,9 +208,10 @@ full_output = "llms-full.txt"
 markdown_description = "FreeBSD-native OCI containers, multi-service stacks, and network appliances built on ocijail, Podman, AppJail, and fjord."
 
 [project.plugins.llmstxt.sections]
-"Getting Started & Operations" = ["guides/quick-start.md", "guides/permissions.md", "guides/zfs.md", "guides/networking.md", "guides/hardware-transcoding.md", "guides/ocijail-patch.md", "guides/operations.md"]
+"Overview" = ["index.md", "status.md", "community.md"]
+"Getting Started & Operations" = ["guides/quick-start.md", "guides/permissions.md", "guides/zfs.md", "guides/networking.md", "guides/hardware-transcoding.md", "guides/ocijail-patch.md", "guides/tagging.md", "guides/operations.md", "guides/troubleshooting.md", "guides/stalwart-clamav.md"]
 "Appliances & Architecture" = ["guides/appliances.md", "reverse-proxy/*.md", "pkg-cache/*.md", "architecture.md", "sbom.md", "philosophy.md"]
-"Porting & dbuild" = ["guides/contributing-quickstart.md", "guides/development.md", "guides/service-anatomy.md", "guides/stack-choices.md", "guides/tagging.md", "guides/oci-compliance.md", "guides/ai-assisted-porting.md", "guides/dbuild/*.md"]
+"Porting & dbuild" = ["guides/contributing-quickstart.md", "guides/service-anatomy.md", "guides/development.md", "guides/pkg-slim.md", "guides/stack-choices.md", "guides/oci-compliance.md", "guides/ai-assisted-porting.md", "guides/llm-policy.md", "guides/dbuild/*.md"]
 "Image Catalog" = ["images/*.md"]
 
 # Markdown extensions — attr_list is REQUIRED for zip-bundle to read the
