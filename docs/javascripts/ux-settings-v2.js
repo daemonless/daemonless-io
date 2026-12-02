@@ -9,6 +9,7 @@
   const DEFAULT_PREFS = {
     configRoot: "/containers",
     registry: "ghcr.io/daemonless",
+    iface: "em0",
     puid: "1000",
     pgid: "1000",
     tz: "UTC",
@@ -143,6 +144,10 @@
   }
 
   function deploymentElements(details) {
+    if (details && details.dataset.scope === "page") {
+      const article = details.closest("article") || document.querySelector("article");
+      return article ? [article] : [];
+    }
     const out = [];
     const heading = document.getElementById("deployment");
     let cur = heading ? heading.nextElementSibling : details;
@@ -153,17 +158,34 @@
     return out;
   }
 
-  function detectDeployHasUid(details) {
-    const containers = deploymentElements(details);
-    for (let i = 0; i < containers.length; i++) {
-      const root = containers[i];
-      if (root === details) continue;
-      const codes = root.querySelectorAll("pre code");
+  function detectTokensInRoots(roots, details) {
+    const found = {
+      hasIface: false,
+      hasConfigRoot: false,
+      hasRegistry: false,
+      hasUid: false,
+      hasTz: false,
+    };
+    const defaultRegistry = (details && details.dataset.defaultRegistry) || "ghcr.io/daemonless";
+    for (let i = 0; i < roots.length; i++) {
+      const root = roots[i];
+      if (!root || root === details) continue;
+      const codes = root.querySelectorAll("code");
       for (let j = 0; j < codes.length; j++) {
-        if (/\b(?:PUID|PGID)\b/.test(codes[j].textContent || "")) return true;
+        if (details && details.contains(codes[j])) continue;
+        const txt = codes[j].textContent || "";
+        if (!found.hasIface && /(^|[\s="',:/(])em0(?=[\s"'.,:/);]|$)/.test(txt)) found.hasIface = true;
+        if (!found.hasConfigRoot && /\/containers(?=\/|[:'"\s]|$)/.test(txt)) found.hasConfigRoot = true;
+        if (!found.hasRegistry && txt.includes(defaultRegistry)) found.hasRegistry = true;
+        if (!found.hasUid && /\b(?:PUID|PGID)\b/.test(txt)) found.hasUid = true;
+        if (!found.hasTz && /\bTZ(?:=|\s*:\s*|=")(?:Etc\/)?UTC\b/.test(txt)) found.hasTz = true;
       }
     }
-    return false;
+    return found;
+  }
+
+  function detectDeployHasUid(details) {
+    return detectTokensInRoots(deploymentElements(details), details).hasUid;
   }
 
   function escapeRegExp(s) {
@@ -175,6 +197,7 @@
       registry: "Click to switch registry (ghcr.io/daemonless ↔ docker.io/daemonless)",
       configRoot: "Click to edit container root path",
       volPath: "Click to edit volume subpath",
+      iface: "Click to edit network interface (e.g. em0, ix0, vtnet0)",
       puid: "Click to edit PUID",
       pgid: "Click to edit PGID",
       tz: "Click to edit timezone",
@@ -232,6 +255,7 @@
 
     const regRe = meta.defaultRegistry ? new RegExp(escapeRegExp(meta.defaultRegistry), "g") : null;
     const rootRe = /\/containers(?:\/([^:'"\s]+))?(?=\/|[:'"\s]|$)/g;
+    const ifaceRe = /(^|[\s="',:/(])(em0)(?=[\s"'.,:/);]|$)/g;
     const puidRe = meta.hasUid ? /(\bPUID(?:=|\s*:\s*|="))(1000)\b/g : null;
     const pgidRe = meta.hasUid ? /(\bPGID(?:=|\s*:\s*|="))(1000)\b/g : null;
     const tzRe = /(\bTZ(?:=|\s*:\s*|="))((?:Etc\/)?UTC)\b/g;
@@ -251,6 +275,12 @@
           res.push(document.createTextNode("/"));
           res.push(makeInlineVar("volPath", m[1], m[1]));
         }
+        return res;
+      });
+      pieces = splitWithToken(pieces, ifaceRe, (m) => {
+        const res = [];
+        if (m[1]) res.push(document.createTextNode(m[1]));
+        res.push(makeInlineVar("iface", m[2]));
         return res;
       });
       if (puidRe) {
@@ -347,12 +377,14 @@
 
     const cleanRoot = (prefs.configRoot || "/containers").replace(/\/+$/, "") || "/containers";
     const cleanReg = (prefs.registry || defaultRegistry).replace(/\/+$/, "") || defaultRegistry;
+    const cleanIface = (prefs.iface || "em0").trim() || "em0";
     const tzVal = (prefs.tz || "").trim();
 
     const cfg = {
       defaultRegistry,
       registry: cleanReg,
       configRoot: cleanRoot,
+      iface: cleanIface,
       hasUid,
       puid: (prefs.puid || "1000").trim() || "1000",
       pgid: (prefs.pgid || "1000").trim() || "1000",
@@ -366,6 +398,7 @@
     const isModified =
       cfg.configRoot !== "/containers" ||
       cfg.registry !== defaultRegistry ||
+      cfg.iface !== "em0" ||
       (hasUid && (cfg.puid !== "1000" || cfg.pgid !== "1000")) ||
       (cfg.tz !== "UTC" && cfg.tz !== "Etc/UTC") ||
       (defaultPort && cfg.port !== defaultPort) ||
@@ -377,6 +410,7 @@
     containers.forEach((root) => {
       if (root === details) return;
       root.querySelectorAll("code").forEach((codeEl) => {
+        if (details.contains(codeEl)) return;
         decorateCodeBlock(codeEl, { defaultRegistry, defaultPort, hasUid });
         codeEl.querySelectorAll(".dl-inline-var").forEach((el) => {
           if (el.classList.contains("is-editing")) return;
@@ -386,6 +420,7 @@
           if (kind === "registry") nextVal = cfg.registry;
           else if (kind === "configRoot") nextVal = cfg.configRoot;
           else if (kind === "volPath") nextVal = cfg.volPaths[el.dataset.dlKey] || orig;
+          else if (kind === "iface") nextVal = cfg.iface;
           else if (kind === "puid") nextVal = cfg.puid;
           else if (kind === "pgid") nextVal = cfg.pgid;
           else if (kind === "tz") nextVal = cfg.tz === "UTC" ? orig : cfg.tz;
@@ -502,8 +537,39 @@
     input.select();
   }
 
+  function ensurePageCustomizer() {
+    let details = document.querySelector("details.deploy-customizer");
+    if (details) return details;
+    // Skip catalog index, status, and homepage hero pages.
+    if (document.getElementById("fleet-grid") || document.querySelector(".status-table-wrap") || document.querySelector(".dl-home-hero")) {
+      return null;
+    }
+    const article = document.querySelector("article.md-content__inner, article");
+    if (!article) return null;
+    const tokens = detectTokensInRoots([article], null);
+    if (!tokens.hasIface && !tokens.hasConfigRoot && !tokens.hasRegistry && !tokens.hasUid && !tokens.hasTz) {
+      return null;
+    }
+    details = document.createElement("details");
+    details.className = "deploy-customizer";
+    details.dataset.scope = "page";
+    details.dataset.defaultRegistry = "ghcr.io/daemonless";
+    details.innerHTML =
+      '<summary>Customize Examples</summary>' +
+      '<div class="deploy-customizer__body"></div>';
+    const h1 = article.querySelector("h1");
+    if (h1 && h1.nextSibling) {
+      h1.parentNode.insertBefore(details, h1.nextSibling);
+    } else if (h1) {
+      h1.parentNode.appendChild(details);
+    } else {
+      article.insertBefore(details, article.firstChild);
+    }
+    return details;
+  }
+
   function initDeployCustomizer() {
-    const details = document.querySelector("details.deploy-customizer");
+    const details = ensurePageCustomizer();
     if (!details) return;
     if (details._bound) {
       applyDeployCustomizations(details);
@@ -511,20 +577,26 @@
     }
     details._bound = true;
 
+    const isPageScope = details.dataset.scope === "page";
     const app = details.dataset.app || "";
     const defaultRegistry = details.dataset.defaultRegistry || "ghcr.io/daemonless";
     const defaultPort = details.dataset.defaultPort || "";
-    const hasUid = detectDeployHasUid(details);
+    const tokens = detectTokensInRoots(deploymentElements(details), details);
+    const hasUid = tokens.hasUid;
+    const hasIface = tokens.hasIface;
     const prefs = readDeployPrefs();
     const port = readAppPort(app, defaultPort);
 
     const summary = details.querySelector("summary");
     if (summary) {
-      const hasPort = Boolean(defaultPort);
-      if (hasUid && hasPort) summary.textContent = "Customize Paths, UID & Ports";
-      else if (hasPort) summary.textContent = "Customize Paths & Ports";
-      else if (hasUid) summary.textContent = "Customize Paths & UID";
-      else summary.textContent = "Customize Paths";
+      const parts = [];
+      if (hasIface) parts.push("Interface");
+      if (!isPageScope || tokens.hasConfigRoot) parts.push("Paths");
+      if (hasUid) parts.push("UID");
+      if (defaultPort) parts.push("Ports");
+      if (parts.length === 0) summary.textContent = "Customize Examples";
+      else if (parts.length === 1) summary.textContent = "Customize " + parts[0];
+      else summary.textContent = "Customize " + parts.slice(0, -1).join(", ") + " & " + parts[parts.length - 1];
     }
 
     const body = details.querySelector(".deploy-customizer__body");
@@ -537,11 +609,19 @@
       }
     });
 
-    const fields = [
-      { id: "configRoot", label: "Config Root", type: "text", value: prefs.configRoot, placeholder: "/containers" },
-      { id: "registry", label: "Registry", type: "select", value: prefs.registry || defaultRegistry, options: regOpts },
-      { id: "tz", label: "Timezone", type: "tz", value: prefs.tz, placeholder: "UTC" },
-    ];
+    const fields = [];
+    if (hasIface) {
+      fields.push({ id: "iface", label: "Network Interface", type: "text", value: prefs.iface, placeholder: "em0" });
+    }
+    if (!isPageScope || tokens.hasConfigRoot) {
+      fields.push({ id: "configRoot", label: "Config Root", type: "text", value: prefs.configRoot, placeholder: "/containers" });
+    }
+    if (!isPageScope || tokens.hasRegistry) {
+      fields.push({ id: "registry", label: "Registry", type: "select", value: prefs.registry || defaultRegistry, options: regOpts });
+    }
+    if (!isPageScope || tokens.hasTz) {
+      fields.push({ id: "tz", label: "Timezone", type: "tz", value: prefs.tz, placeholder: "UTC" });
+    }
     if (hasUid) {
       fields.push(
         { id: "puid", label: "PUID", type: "text", value: prefs.puid, placeholder: "1000", inputmode: "numeric" },
