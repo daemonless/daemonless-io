@@ -7,11 +7,14 @@ description: "Get started with Podman on FreeBSD. This guide walks you through h
 
 Daemonless images are standard OCI images—the same format used by Docker and Podman. Because they follow open standards, **you can run them with any OCI-compatible tool on FreeBSD.**
 
-The project officially supports two primary runtimes. Choose the one that matches your background and requirements:
+## Choose Your Path
 
-!!! tip "Rather click than type?"
-    * **[fjord](https://fjord.daemonless.io)** is a web UI for both Podman and AppJail: it checks and sets up the host (`pf`, networks, storage), installs these images from a catalog, and updates and rolls them back.
-    * **[Sylve](https://sylve.io)** (Bhyve VMs, Jails, and ZFS management platform) and **[FreeCORE](https://freecore.org)** (FreeBSD + OpenZFS NAS appliance) also support running Daemonless OCI containers natively.
+*   **Turnkey (Recommended): [fjord](https://fjord.daemonless.io)** (`pkg install sysutils/fjord`) — checks and configures the host (`pf`, CNI networking, storage), installs apps and multi-service stacks from the catalog, and handles updates and rollbacks via web UI or CLI.
+*   **Manual CLI:** Follow the [**Podman**](#podman) or [**AppJail**](#appjail) sections below if you prefer configuring the host and managing containers by hand.
+
+**[Sylve](https://sylve.io)** (Bhyve VMs, Jails, and ZFS management platform) and **[FreeCORE](https://freecore.org)** (FreeBSD + OpenZFS NAS appliance) also support running Daemonless OCI containers natively.
+
+### Manual CLI: Podman vs AppJail
 
 | Feature | **Podman** | **AppJail** |
 | :--- | :--- | :--- |
@@ -21,8 +24,6 @@ The project officially supports two primary runtimes. Choose the one that matche
 | **Config Format** | Standard `compose.yaml` | `Director YAML` + `Makejail` |
 | **Networking** | CNI-based (Bridge, Host) | Native VNET, IP aliases, and virtual nets. |
 | **Privileges** | Root on host (delegatable via doas) | Root on host (delegatable via doas) |
-
-### Which should I choose?
 
 *   [**Choose Podman**](#podman) if you want to reuse existing Docker knowledge and Compose files. It is the path of least resistance for users coming from Linux.
 *   [**Choose AppJail**](#appjail) if you want a powerhouse FreeBSD-native orchestrator. It offers deeper integration with FreeBSD features and supports unprivileged management.
@@ -498,3 +499,5 @@ makejail.log		oci-environment.log	oci-user.log		start.log
 - [Available Images](../images/index.md) — Full image fleet
 - [Permissions](permissions.md) — Understanding PUID/PGID
 - [Networking](networking.md) — Port forwarding vs host network
+- [Image Tagging](tagging.md) — Choosing between `:latest`, `:pkg`, and `:pkg-latest`
+- [Troubleshooting](troubleshooting.md) — Common FreeBSD container fixes

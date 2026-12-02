@@ -10,7 +10,7 @@ hide:
 
 # Build & Version Status
 
-*Versions last checked: {% if last_check != 'unknown' %}<time id="last-check" datetime="{{ last_check }}">{{ last_check[:16] | replace('T', ' ') }} UTC</time>{% else %}unknown{% endif %}*
+*Versions last checked: {% if last_check != 'unknown' %}<time id="last-check" datetime="{{ last_check }}">{{ last_check[:16] | replace('T', ' ') }} UTC</time>{% else %}unknown{% endif %}{% if deployed is defined and deployed %} · Tracking {{ deployed | length }} images across all published tags{% endif %}*
 
 {%- set outdated_lookup = {} %}
 {%- if outdated is defined %}
@@ -32,7 +32,7 @@ hide:
 
 {% if summary is defined %}
 <div class="status-summary-bar">
-  <span class="status-summary-pill status-summary-pill--ok"><svg class="twemoji current" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10 10-4.5 10-10S17.5 2 12 2m-2 15-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8z"/></svg> <strong>{{ summary.current_count }}</strong> Current</span>
+  <span class="status-summary-pill status-summary-pill--ok"><svg class="twemoji current" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10 10-4.5 10-10S17.5 2 12 2m-2 15-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8z"/></svg> <strong>{{ summary.current_count }}</strong> Current <small>(tracked image tags)</small></span>
   <span class="status-summary-pill{% if summary.outdated_count %} status-summary-pill--warn{% endif %}"><svg class="twemoji outdated" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c5.53 0 10 4.47 10 10s-4.47 10-10 10S2 17.53 2 12 6.47 2 12 2m3.59 5L12 10.59 8.41 7 7 8.41 10.59 12 7 15.59 8.41 17 12 13.41 15.59 17 17 15.59 13.41 12 17 8.41z"/></svg> <strong>{{ summary.outdated_count or 0 }}</strong> Outdated{% if summary.outdated_amd64 is defined and (summary.outdated_amd64 or summary.outdated_aarch64) %} <small>(amd64: {{ summary.outdated_amd64 }} · arm64: {{ summary.outdated_aarch64 }})</small>{% endif %}</span>
   {% if summary.warning_count %}<span class="status-summary-pill status-summary-pill--warn"><svg class="twemoji" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 13h-2V7h2m0 10h-2v-2h2M12 2A10 10 0 0 0 2 12a10 10 0 0 0 10 10 10 10 0 0 0 10-10A10 10 0 0 0 12 2"/></svg> <strong>{{ summary.warning_count }}</strong> Warnings</span>{% endif %}
   {% if summary.error_count %}<span class="status-summary-pill status-summary-pill--warn"><svg class="twemoji" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 13h-2V7h2m0 10h-2v-2h2M12 2A10 10 0 0 0 2 12a10 10 0 0 0 10 10 10 10 0 0 0 10-10A10 10 0 0 0 12 2"/></svg> <strong>{{ summary.error_count }}</strong> Errors</span>{% endif %}

@@ -11,6 +11,7 @@ Usage:
     REPOS_DIR=~/src/daemonless python3 scripts/generate-architecture.py
 """
 
+import json
 import os
 import re
 import sys
@@ -20,6 +21,7 @@ REPO_ROOT = Path(__file__).parent.parent
 # fetch_repos.py clones the image repos next to this one
 REPOS_DIR = Path(os.environ.get("REPOS_DIR", REPO_ROOT.parent)).expanduser()
 OUTPUT = REPO_ROOT / "docs" / "architecture.md"
+EXCLUDED_IMAGES = {"base-manifest-test"}
 
 # The base layer, in the order the page describes it.
 BASES = {
@@ -67,10 +69,29 @@ def is_wip(repo: Path) -> bool:
     )
 
 
+def published_images() -> set[str] | None:
+    """Return the set of published image names from docs/images/*.md or daemonless-versions.json."""
+    docs_images = REPO_ROOT / "docs" / "images"
+    if docs_images.is_dir():
+        pages = {p.stem for p in docs_images.glob("*.md") if p.name != "index.md"}
+        if pages:
+            return pages
+    versions_file = REPO_ROOT / "daemonless-versions.json"
+    if versions_file.is_file():
+        services = json.loads(versions_file.read_text(encoding="utf-8")).get("services", {})
+        return set(services) | set(BASES) | set(INTERMEDIATES)
+    return None
+
+
 def discover() -> dict[str, str | None]:
-    """{image: parent} for every image repo (has compose.yaml and a template)."""
+    """{image: parent} for every published image repo (has compose.yaml and a template)."""
+    published = published_images()
     images = {}
     for repo in sorted(REPOS_DIR.iterdir()):
+        if repo.name in EXCLUDED_IMAGES:
+            continue
+        if published is not None and repo.name not in published:
+            continue
         if not repo.is_dir() or not (repo / "compose.yaml").is_file():
             continue
         if not any(repo.glob("Containerfile*")) or is_wip(repo):
@@ -83,6 +104,10 @@ def children(images: dict, parent: str) -> list[str]:
     return sorted(n for n, p in images.items() if p == parent and n != parent)
 
 
+def is_parent(images: dict, name: str) -> bool:
+    return name in BASES or name in INTERMEDIATES or bool(children(images, name))
+
+
 def link(name: str) -> str:
     # generate_docs.py writes the image pages first; not every image gets one
     if (REPO_ROOT / "docs" / "images" / f"{name}.md").is_file():
@@ -93,11 +118,11 @@ def link(name: str) -> str:
 def groups(images: dict, node: str, depth: int = 0) -> list[tuple[str, int, list[str]]]:
     """(parent, depth, apps) depth-first, so each parent follows the one it is built on."""
     kids = children(images, node)
-    parents = [k for k in kids if k in BASES or k in INTERMEDIATES or children(images, k)]
+    parents = [k for k in kids if is_parent(images, k)]
     # bases first, then intermediates, then apps that are parents themselves
     order = [*BASES, *INTERMEDIATES]
     parents.sort(key=lambda k: (order.index(k) if k in order else len(order), k))
-    apps = [k for k in kids if k not in parents]
+    apps = [k for k in kids if not is_parent(images, k)]
     out = [(node, depth, apps)] if apps else []
     for parent in parents:
         out += groups(images, parent, depth + 1)
@@ -111,7 +136,7 @@ def mermaid(images: dict) -> str:
         "flowchart LR",
     ]
     for n in nodes:
-        apps = [c for c in children(images, n) if c not in BASES and c not in INTERMEDIATES]
+        apps = [c for c in children(images, n) if not is_parent(images, c)]
         label = f"{n}<br/><small>{len(apps)} images</small>" if apps else n
         lines.append(f'    {n.replace("-", "_")}["{label}"]')
     for n in nodes:

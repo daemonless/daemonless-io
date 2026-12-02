@@ -233,10 +233,20 @@ FreeBSD-native OCI applications, multi-service stacks, and network appliances bu
     <p class="fleet-section-desc">The following images are no longer actively maintained.</p>
     <div class="fleet-grid" id="fleet-deprecated-grid">
     {%- for c in deprecated_configs | sort(attribute='title') %}
+      {%- set is_base_or_cli = (c.type == 'base' or c.image_class in ['base', 'cli']) %}
+      {%- set scopes = [] %}
+      {%- if is_base_or_cli %}
+        {%- set _ = scopes.append('base') %}
+      {%- else %}
+        {%- set _ = scopes.append('apps') %}
+        {%- if c.type == 'stack' or c.is_stack %}{%- set _ = scopes.append('stacks') %}{%- endif %}
+        {%- if c.type == 'appliance' %}{%- set _ = scopes.append('appliances') %}{%- endif %}
+      {%- endif %}
+      {%- set _ = scopes.append('all') %}
       <article class="fleet-card fleet-card--deprecated"
         data-app="{{ c.name }}"
         data-category="{{ c.category }}"
-        data-scopes="apps all"
+        data-scopes="{{ scopes | join(' ') }}"
         data-search="{{ c.name }} {{ c.title }} {{ c.category }} {{ (c.description or '') | replace('<br>', ' ') | replace('`', '') }}">
         <div class="fleet-card__header">
           <div class="fleet-card__logo">
@@ -298,7 +308,11 @@ The following images are no longer actively maintained.
 | | Image | Category | Description | Links | Last Update |
 |:---:|-------|----------|-------------|-------|:------------:|
 {%- for c in deprecated_configs | sort(attribute='title') %}
-| {% if c.logo_dark %}<img class="app-logo-col no-glb" src="/images/logos/{{ c.logo }}#only-light" alt="{{ c.title }}"><img class="app-logo-col no-glb" src="/images/logos/{{ c.logo_dark }}#only-dark" alt="{{ c.title }}">{% elif c.logo %}<img class="app-logo-col no-glb" src="/images/logos/{{ c.logo }}" alt="{{ c.title }}">{% else %}{{ c.icon }}{% endif %} | [**{{ c.title }}**]({{ c.name }}.md) <span class="fleet-badge fleet-badge--deprecated">Deprecated</span><span class="fleet-row-meta" data-app="{{ c.name }}" data-category="{{ c.category }}" data-scopes="apps all" data-search="{{ c.name }} {{ c.title }} {{ c.category }}" hidden></span> | **{{ c.category }}** | {{ c.description }}<br> :material-information-outline: **Deprecated**: {{ c.deprecated.reason }}{% if c.deprecated.replacement %} Use [{{ c.deprecated.replacement }}]({{ c.deprecated.replacement }}.md).{% endif %} | [:simple-github:]({{ c.repo_url }}){target=_blank} {% if c.upstream_url %} · [:material-link-variant:]({{ c.upstream_url }}){target=_blank}{% endif %} | [{{ c.last_update }}]({{ c.repo_url }}/commits){target=_blank} |
+{%- set is_base_or_cli = (c.type == 'base' or c.image_class in ['base', 'cli']) %}
+{%- set scopes = [] %}
+{%- if is_base_or_cli %}{%- set _ = scopes.append('base') %}{%- else %}{%- set _ = scopes.append('apps') %}{%- if c.type == 'stack' or c.is_stack %}{%- set _ = scopes.append('stacks') %}{%- endif %}{%- if c.type == 'appliance' %}{%- set _ = scopes.append('appliances') %}{%- endif %}{%- endif %}
+{%- set _ = scopes.append('all') %}
+| {% if c.logo_dark %}<img class="app-logo-col no-glb" src="/images/logos/{{ c.logo }}#only-light" alt="{{ c.title }}"><img class="app-logo-col no-glb" src="/images/logos/{{ c.logo_dark }}#only-dark" alt="{{ c.title }}">{% elif c.logo %}<img class="app-logo-col no-glb" src="/images/logos/{{ c.logo }}" alt="{{ c.title }}">{% else %}{{ c.icon }}{% endif %} | [**{{ c.title }}**]({{ c.name }}.md) <span class="fleet-badge fleet-badge--deprecated">Deprecated</span><span class="fleet-row-meta" data-app="{{ c.name }}" data-category="{{ c.category }}" data-scopes="{{ scopes | join(' ') }}" data-search="{{ c.name }} {{ c.title }} {{ c.category }}" hidden></span> | **{{ c.category }}** | {{ c.description }}<br> :material-information-outline: **Deprecated**: {{ c.deprecated.reason }}{% if c.deprecated.replacement %} Use [{{ c.deprecated.replacement }}]({{ c.deprecated.replacement }}.md).{% endif %} | [:simple-github:]({{ c.repo_url }}){target=_blank} {% if c.upstream_url %} · [:material-link-variant:]({{ c.upstream_url }}){target=_blank}{% endif %} | [{{ c.last_update }}]({{ c.repo_url }}/commits){target=_blank} |
 {%- endfor %}
 {% endif %}
 

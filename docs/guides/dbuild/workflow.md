@@ -1,11 +1,14 @@
 ---
-title: "Building Your First Image: A Complete Workflow"
-description: "A step-by-step walkthrough of creating a FreeBSD container image with dbuild, using Traefik as a real-world example with upstream binary, pkg, and pkg-latest variants."
+title: "dbuild Command Flow: Generate, Build, Test & CI"
+description: "Reference for the dbuild command lifecycle (init, generate, build, test, and GitHub Actions CI) using Traefik as an example."
 ---
 
-# Building Your First Image: A Complete Workflow
+# `dbuild` Command Flow
 
-This guide walks through the full lifecycle of creating a new **daemonless** container image, from initialization to GitHub Actions CI/CD.
+This page is a command-flow reference for how `dbuild` moves a repository from `init` through `generate`, `build`, `test`, and GitHub Actions CI, using **Traefik** as a concrete example.
+
+!!! tip "New to contributing?"
+    Follow the **[Contributor Quickstart](../contributing-quickstart.md)** for the full zero-to-PR porting walkthrough, repository rules, and pre-flight checklist. Use this page as a reference for the `dbuild` toolchain stages.
 
 ## Why use `dbuild`?
 

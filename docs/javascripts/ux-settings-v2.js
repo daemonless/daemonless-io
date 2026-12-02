@@ -153,6 +153,19 @@
     return out;
   }
 
+  function detectDeployHasUid(details) {
+    const containers = deploymentElements(details);
+    for (let i = 0; i < containers.length; i++) {
+      const root = containers[i];
+      if (root === details) continue;
+      const codes = root.querySelectorAll("pre code");
+      for (let j = 0; j < codes.length; j++) {
+        if (/\b(?:PUID|PGID)\b/.test(codes[j].textContent || "")) return true;
+      }
+    }
+    return false;
+  }
+
   function escapeRegExp(s) {
     return String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   }
@@ -327,7 +340,7 @@
     const app = details.dataset.app || "";
     const defaultRegistry = details.dataset.defaultRegistry || "ghcr.io/daemonless";
     const defaultPort = details.dataset.defaultPort || "";
-    const hasUid = details.dataset.hasUid === "true";
+    const hasUid = detectDeployHasUid(details);
     const prefs = readDeployPrefs();
     const port = readAppPort(app, defaultPort);
     const volPaths = readVolPaths(app);
@@ -501,9 +514,18 @@
     const app = details.dataset.app || "";
     const defaultRegistry = details.dataset.defaultRegistry || "ghcr.io/daemonless";
     const defaultPort = details.dataset.defaultPort || "";
-    const hasUid = details.dataset.hasUid === "true";
+    const hasUid = detectDeployHasUid(details);
     const prefs = readDeployPrefs();
     const port = readAppPort(app, defaultPort);
+
+    const summary = details.querySelector("summary");
+    if (summary) {
+      const hasPort = Boolean(defaultPort);
+      if (hasUid && hasPort) summary.textContent = "Customize Paths, UID & Ports";
+      else if (hasPort) summary.textContent = "Customize Paths & Ports";
+      else if (hasUid) summary.textContent = "Customize Paths & UID";
+      else summary.textContent = "Customize Paths";
+    }
 
     const body = details.querySelector(".deploy-customizer__body");
     if (!body) return;
@@ -849,6 +871,15 @@
       counts[c] = (counts[c] || 0) + 1;
     });
 
+    const activeTab = catBar.querySelector(".fleet-cat-tab.active");
+    if (activeTab && activeTab.dataset.category !== "all" && !(counts[activeTab.dataset.category] > 0)) {
+      catBar.querySelectorAll(".fleet-cat-tab").forEach((tab) => {
+        const isAll = tab.dataset.category === "all";
+        tab.classList.toggle("active", isAll);
+        tab.setAttribute("aria-pressed", isAll ? "true" : "false");
+      });
+    }
+
     catBar.querySelectorAll(".fleet-cat-tab").forEach((tab) => {
       const cat = tab.dataset.category;
       const badge = tab.querySelector(".fleet-cat-count");
@@ -888,14 +919,14 @@
     const archChip = document.querySelector(".arch-chip.active");
     const archFilter = archChip ? archChip.dataset.arch : "all";
 
-    const catTab = document.querySelector(".fleet-cat-tab.active");
-    const categoryFilter = scopeFilter === "base" ? "all" : (catTab ? catTab.dataset.category : "all");
-
     const activeGrid = document.getElementById("fleet-active-grid");
     if (activeGrid) {
       updateCategoryCountsForScope(activeGrid, scopeFilter, hasQuery);
       updateExpandButtons();
     }
+
+    const catTab = document.querySelector(".fleet-cat-tab.active");
+    const categoryFilter = scopeFilter === "base" ? "all" : (catTab ? catTab.dataset.category : "all");
 
     // 1. Update Card View (on /images/)
     let activeCardMatches = 0;
@@ -997,6 +1028,31 @@
           header.style.display = "";
           const prev = header.previousElementSibling;
           if (prev && prev.tagName.startsWith("H")) prev.style.display = "";
+        }
+      }
+
+      if (isStatusTable) {
+        const statusWrap = table.closest(".status-table-wrap");
+        if (statusWrap) {
+          let statusEmpty = statusWrap.querySelector("#status-empty-state");
+          if (!statusEmpty) {
+            statusEmpty = document.createElement("div");
+            statusEmpty.id = "status-empty-state";
+            statusEmpty.className = "fleet-empty-state";
+            statusEmpty.hidden = true;
+            statusEmpty.innerHTML = "<p></p>";
+            statusWrap.appendChild(statusEmpty);
+          }
+          if (matchCount === 0 && isFiltering) {
+            const msg = statusFilter === "outdated" && !hasQuery
+              ? "All images are up to date."
+              : "No matching images.";
+            const p = statusEmpty.querySelector("p");
+            if (p) p.textContent = msg;
+            statusEmpty.hidden = false;
+          } else {
+            statusEmpty.hidden = true;
+          }
         }
       }
     });

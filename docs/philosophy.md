@@ -13,12 +13,12 @@ FreeBSD has always been a masterpiece of engineering. Its Jails were "containers
 
 **Daemonless exists to close that gap.**
 
-We believe you shouldn't have to leave your "home" OS to get a world-class container experience. By leveraging `podman` and `ocijail`, we're making FreeBSD a first-class citizen in the container world.
+We believe you shouldn't have to leave your "home" OS to get a world-class container experience. By pairing `podman`, `ocijail`, `AppJail`, and [`fjord`](https://fjord.daemonless.io), Daemonless makes FreeBSD a first-class citizen in the container world.
 
 ## Our Principles
 
 ### 1. "Docker-like" Simplicity
-The workflow should be boring. `podman run` should just work. You shouldn't need to be a Jails expert to run a media server, but you should still get all the benefits of the FreeBSD kernel.
+The workflow should be boring. Whether deploying turnkey with `fjord` or manually with `podman` and `appjail`, starting a service should just work. You shouldn't need to be a Jails expert to run a media server, but you should still get all the benefits of the FreeBSD kernel.
 
 ### 2. Community First
 A project is only as strong as its contributors. Daemonless isn't a finished product; it's an evolving ecosystem. Whether it's adding a new image to the fleet or refining our build tool, `dbuild`, every contribution helps build the foundation for others.
@@ -26,11 +26,11 @@ A project is only as strong as its contributors. Daemonless isn't a finished pro
 ### 3. Native & Minimal
 We don't do "garbage hacks." Our images are minimal, each app is the container's process, so your runtime supervises it, and our integration with FreeBSD features like ZFS and PF is seamless. We build on the shoulders of giants.
 
-## The Journey So Far
+## Why It Exists
 
-I've been a FreeBSD user since the late 90s and a ports committer from 2002-2010. I've seen the system evolve, and I've felt the frustration of maintaining manual Jails. Daemonless is my answer to that frustration—a way to keep the OS I love while embracing the future of software deployment.
+FreeBSD administrators have relied on jails for decades, but hand-maintaining bespoke jail scripts, port builds, and service configurations doesn't scale like modern OCI workflows. Daemonless grew out of long-standing FreeBSD systems and ports experience to bridge that divide—keeping the OS and kernel primitives operators trust while adopting declarative containers, reproducible builds, and turnkey tooling.
 
-**The Goal:** Make "Docker on FreeBSD" so reliable and accessible that it becomes the default choice for anyone who values stability and performance.
+**The Goal:** Make native FreeBSD containers so reliable and accessible that they become the default choice for anyone who values stability and performance.
 
 ---
 

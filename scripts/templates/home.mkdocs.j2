@@ -162,46 +162,45 @@ flowchart TD
 
 </div>
 
-## Quick Example
+## Start Here: Quick Example
 
-Install with `fjord` in one command, or run directly with `podman`:
+**Turnkey (Recommended):** Install [`fjord`](https://fjord.daemonless.io) (`pkg install sysutils/fjord`) — it checks and configures your host (`pf`, CNI, storage) and manages apps and stacks. Or use `podman` / `appjail` directly as the manual CLI path.
 
 <div class="termy">
 
 ```bash { linenums="0" }
-# Option 1: Install and manage via fjord
-fjord install plex
+# Option 1: Start here with fjord (Recommended — handles host setup, apps & stacks)
+pkg install sysutils/fjord
+fjord install tautulli
 
-# Option 2: Run directly with Podman
+# Option 2: Manual CLI with Podman (after one-time pf/fdescfs setup)
 pkg install podman-suite
-podman run -d --name plex \
-  -p 32400:32400 \
+podman run -d --name tautulli \
+  -p 8181:8181 \
   -e PUID=1000 -e PGID=1000 \
-  -v /containers/plex:/config \
-  -v /data/movies:/movies \
-  -v /data/tv:/tv \
-  ghcr.io/daemonless/plex:latest
+  -v /containers/tautulli:/config \
+  ghcr.io/daemonless/tautulli:latest
 ```
 
 </div>
 
-`PUID`/`PGID` make the service run as your host UID so mounted datasets keep clean ownership. See the [Quick Start](guides/quick-start.md) for initial host setup.
+Running Podman or AppJail manually requires a one-time `pf` and `fdescfs` host setup — see the [Quick Start](guides/quick-start.md) guide before your first container. `PUID`/`PGID` make the service run as your host UID so mounted datasets keep clean ownership.
 
 ## Ecosystem & Platforms
 
-Run Daemonless images from the command line or through a FreeBSD management platform:
+Run Daemonless images through the recommended turnkey manager, via manual CLI, or on a FreeBSD platform:
 
 <div class="grid cards" markdown>
 
--   :fjord-fjord: **fjord**
+-   :fjord-fjord: **fjord (Start Here)**
 
     ---
 
-    App store, Compose stack manager, and CLI for FreeBSD (Podman & AppJail) and Linux (Podman).
+    Recommended turnkey web UI & CLI (`pkg install sysutils/fjord`): checks/sets up host `pf`, CNI, and storage, and manages apps & stacks.
 
     [:octicons-arrow-right-24: fjord.daemonless.io](https://fjord.daemonless.io)
 
--   :material-console: **Podman & AppJail**
+-   :material-console: **Podman & AppJail (Manual CLI)**
 
     ---
 

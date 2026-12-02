@@ -187,8 +187,9 @@ LABEL org.opencontainers.image.title="{{ title }}" \
 # Environment
 ENV HOME=/config
 
-# Install packages
-RUN pkg update && pkg install -y ${PACKAGES} && \
+# Install packages (pkg-slim skips docs, headers, and static libs during extraction)
+RUN pkg-slim enable && \
+    pkg update && pkg install -y ${PACKAGES} && \
     pkg clean -ay && rm -rf /var/cache/pkg/*
 
 # Download and install app (extract the version with jq, per upstream-jq)
@@ -229,7 +230,8 @@ LABEL io.daemonless.pkg-name="${PKG_NAME}"
 LABEL io.daemonless.pkg-source="pkg"
 
 # Install from FreeBSD packages
-RUN pkg update && pkg install -y ${PACKAGES} && \
+RUN pkg-slim enable && \
+    pkg update && pkg install -y ${PACKAGES} && \
     pkg clean -ay && rm -rf /var/cache/pkg/*
 
 # Config directory
@@ -274,7 +276,9 @@ FROM ghcr.io/daemonless/base-exec:${BASE_VERSION}
 ARG PACKAGES="node"
 
 # Install runtime dependencies only
-RUN pkg update && pkg install -y ${PACKAGES} && pkg clean -ay
+RUN pkg-slim enable && \
+    pkg update && pkg install -y ${PACKAGES} && \
+    pkg clean -ay && rm -rf /var/cache/pkg/* /var/db/pkg/repos/*
 
 # Copy built artifacts
 COPY --from=builder --chown=bsd:bsd /app /app
@@ -287,6 +291,45 @@ CMD ["/daemonless/libexec/app"]
 EXPOSE 8080
 VOLUME /config
 ```
+
+See [Image Slimming (`pkg-slim`)](pkg-slim.md) for selective tiers (`docs`, `dev`, `toolchain`), `--ignore-dir` rules, and opting out when an image needs headers or docs at runtime.
+
+### Multi-Service Pattern (`base-rcd`)
+
+Use `base-rcd` when a container must supervise multiple processes (for example, an app alongside `nginx`, a local cache, or workers). Do not override `CMD`—`base-rcd` runs `rcd(8)` as PID 1 and starts every enabled unit in `root/usr/local/etc/rcd.d/*.ucl`:
+
+```dockerfile
+ARG BASE_VERSION="15.1"
+FROM ghcr.io/daemonless/base-rcd:${BASE_VERSION}
+
+ARG PACKAGES="app-package"
+
+RUN pkg-slim enable && \
+    pkg update && pkg install -y ${PACKAGES} && \
+    pkg clean -ay && rm -rf /var/cache/pkg/* /var/db/pkg/repos/*
+
+RUN mkdir -p /config && chown -R bsd:bsd /config
+
+COPY root/ /
+RUN chmod +x /daemonless/libexec/* /daemonless/init.d/*
+
+EXPOSE 8080
+VOLUME /config
+```
+
+Each service gets a unit file under `root/usr/local/etc/rcd.d/<service>.ucl`:
+
+```ucl
+name = "app";
+provides = ["app"];
+type = "simple";
+enable = true;
+command = "/daemonless/libexec/app";
+process { env_file = "/run/rcd.env"; }
+restart { policy = "always"; max_retries = 0; delay = 5000; backoff = "none"; }
+```
+
+See [Units (`base-rcd`)](#units-base-rcd) below for privilege dropping (`dsu bsd`), `sig_stop`, and environment handling.
 
 ## Init and Services
 
@@ -501,24 +544,11 @@ The `dbuild ci-run` command (invoked by the reusable workflow) handles multi-var
 
 ## Adding a New Image
 
-### 1. Create Repository
+Follow the **[Contributor Quickstart](contributing-quickstart.md)** for the end-to-end walkthrough from host setup and `dbuild init` to local testing and opening a PR.
 
-```bash
-mkdir myapp && cd myapp
-git init
-```
+### Initializing from a FreeBSD Port
 
-### 2. Initialize with dbuild
-
-```bash
-dbuild init --github
-```
-
-This creates a starter `compose.yaml`, `Containerfile.j2`, `.daemonless/config.yaml`, and `.github/workflows/build.yaml`.
-
-#### Initializing from a FreeBSD Port
-
-If the app you're packaging already has a FreeBSD port, point `dbuild init` at it instead of starting from a blank template. It queries the port's Makefile (title, description, license, category, runtime deps) and pre-fills `.daemonless/config.yaml` and `compose.yaml` for you:
+If the app you're packaging already has a FreeBSD port, point `dbuild init` at it instead of starting from a blank template. It queries the port's `Makefile` (title, description, license, category, runtime deps) and pre-fills `.daemonless/config.yaml` and `compose.yaml` for you:
 
 ```bash
 dbuild init --freebsd-port www/forgejo --name forgejo --title Forgejo --variants latest,pkg,pkg-latest
@@ -526,7 +556,7 @@ dbuild init --freebsd-port www/forgejo --name forgejo --title Forgejo --variants
 
 Requires a local ports tree checkout (`$PORTSDIR`, default `/usr/ports`).
 
-##### FLAVORS
+#### FLAVORS
 
 Some ports build multiple package variants via FreeBSD's `FLAVORS` mechanism (e.g. `editors/joe`'s `tiny`/`x11` flavors). Pass `--flavors` to scaffold one pkg-type variant tag per flavor, each pointing at that flavor's own resolved package name:
 
@@ -536,49 +566,14 @@ dbuild init --freebsd-port editors/joe --name joe --variants pkg,pkg-latest --fl
 
 This generates `pkg-tiny`, `pkg-x11`, `pkg-latest-tiny`, and `pkg-latest-x11` variant tags (each with its own `pkg_name:` in `.daemonless/config.yaml`) — flavors only apply to pkg-type (`Containerfile.pkg`) variants, since `FLAVORS` is a FreeBSD packaging concept with no equivalent for upstream-source builds. `--flavors` requires `--freebsd-port`, and `dbuild init` aborts without scaffolding anything if a requested flavor doesn't exist on that port.
 
-### 3. Configure Metadata & Assets
+### Visual Regression Baselines
 
-Edit `compose.yaml` to set your app's title, ports, and category. Then, fetch the visual assets and generate the documentation:
-
-```bash
-# Fetch the app's logo (Used in the daemonless.io app grid and README headers)
-dbuild logo <SOURCE>
-
-# Download an upstream UI screenshot (Used on the website to showcase the app)
-dbuild screenshot <URL>
-
-# Sync metadata and generate Containerfiles + README.md
-dbuild generate
-```
-
-This automatically injects the required `io.daemonless.*` labels into your Containerfiles and builds a rich `README.md` using your fetched assets.
-
-### 4. Create Service Files
+For images tested in CIT `mode: screenshot`, capture a baseline after `dbuild build` before running `dbuild test`:
 
 ```bash
-mkdir -p root/daemonless/libexec root/daemonless/init.d
-```
-
-### 5. Test Locally
-
-```bash
-# Build the image
 dbuild build
-
-# Capture a baseline screenshot (Used for CIT visual regression tests)
 dbuild baseline
-
-# Run CIT tests
 dbuild test
-```
-
-### 6. Push to Registry
-
-```bash
-git add .
-git commit -m "Initial myapp container"
-git remote add origin git@github.com:daemonless/myapp.git
-git push -u origin main
 ```
 
 ## Conventions Checklist
