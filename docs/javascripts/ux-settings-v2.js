@@ -540,8 +540,14 @@
   function ensurePageCustomizer() {
     let details = document.querySelector("details.deploy-customizer");
     if (details) return details;
-    // Skip catalog index, status, and homepage hero pages.
-    if (document.getElementById("fleet-grid") || document.querySelector(".status-table-wrap") || document.querySelector(".dl-home-hero")) {
+    // Skip catalog index, status, homepage, and appliance hero landing pages.
+    if (
+      document.getElementById("fleet-grid") ||
+      document.querySelector(".status-table-wrap") ||
+      document.querySelector(".hero, .rp-hero") ||
+      location.pathname === "/" ||
+      location.pathname === "/index.html"
+    ) {
       return null;
     }
     const article = document.querySelector("article.md-content__inner, article");
