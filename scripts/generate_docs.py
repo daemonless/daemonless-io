@@ -178,8 +178,103 @@ def generate_appliances_page(configs):
     print(f"Generated {out_path} ({len(appliances)} appliance(s))")
 
 
+def _github_token() -> str:
+    """Return GH_TOKEN / GITHUB_TOKEN from env, or fall back to `gh auth token`."""
+    token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN") or ""
+    if token:
+        return token
+    try:
+        r = subprocess.run(["gh", "auth", "token"], capture_output=True, text=True, check=False, timeout=5)
+        if r.returncode == 0:
+            return r.stdout.strip()
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+    return ""
+
+
+def _fetch_repo_ci(repo: str, token: str) -> dict:
+    """Fetch the last 5 main-branch build.yaml runs for one repo from GitHub Actions."""
+    url = (
+        f"https://api.github.com/repos/daemonless/{repo}"
+        "/actions/workflows/build.yaml/runs?branch=main&per_page=5"
+    )
+    headers = {
+        "Accept": "application/vnd.github+json",
+        "User-Agent": "daemonless-io-docs",
+    }
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    try:
+        req = urllib.request.Request(url, headers=headers)
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+    except (urllib.error.URLError, OSError, TimeoutError, json.JSONDecodeError):
+        return {}
+
+    now_utc = datetime.datetime.now(datetime.timezone.utc)
+    runs = []
+    for run in data.get("workflow_runs") or []:
+        status = run.get("status") or ""
+        conclusion = run.get("conclusion") or ""
+        if status in ("in_progress", "queued", "waiting", "pending", "requested"):
+            # Archived/locked repos can leave zombie queued runs forever; ignore >24h old.
+            updated = run.get("updated_at") or run.get("created_at") or ""
+            try:
+                ts = datetime.datetime.fromisoformat(updated.replace("Z", "+00:00"))
+                if (now_utc - ts).total_seconds() > 86400:
+                    continue
+            except ValueError:
+                pass
+            state = "run"
+            label = status.replace("_", " ")
+        elif conclusion == "success":
+            state = "ok"
+            label = "success"
+        elif conclusion in ("failure", "timed_out", "startup_failure", "cancelled"):
+            state = "fail"
+            label = conclusion
+        else:
+            continue
+        runs.append({
+            "state": state,
+            "conclusion": label,
+            "date": (run.get("created_at") or "")[:10],
+            "url": run.get("html_url") or "",
+        })
+    if not runs:
+        return {}
+
+    latest = runs[0]
+    chron = list(reversed(runs))  # oldest -> newest so rightmost bar is latest
+    state_labels = {"ok": "passing", "fail": "failing", "run": "building"}
+    passed = sum(1 for r in chron if r["state"] == "ok")
+    return {
+        "state": latest["state"],
+        "label": state_labels.get(latest["state"], "unknown"),
+        "latest_date": latest["date"],
+        "latest_url": latest["url"],
+        "passed": passed,
+        "total": len(chron),
+        "runs": chron,
+    }
+
+
+def fetch_ci_runs(repo_names) -> dict:
+    """Fetch last-5 main build.yaml runs across all repos in parallel."""
+    repos = sorted(set(repo_names))
+    if not repos:
+        return {}
+    token = _github_token()
+    if not token:
+        print("Warning: no GH_TOKEN available, skipping live GitHub Actions CI history")
+        return {}
+    with ThreadPoolExecutor(max_workers=12) as pool:
+        results = list(pool.map(lambda r: _fetch_repo_ci(r, token), repos))
+    return {r: info for r, info in zip(repos, results) if info}
+
+
 def generate_status_page(configs):
-    """Generate docs/images/index.md (catalog) and docs/status.md (version status)."""
+    """Generate docs/images/index.md (catalog), docs/status.md, and docs/builds.md."""
     try:
         overview_tmpl = env.get_template("status.mkdocs.j2")
         version_tmpl = env.get_template("version-status.mkdocs.j2")
@@ -230,15 +325,33 @@ def generate_status_page(configs):
                 Path(cache_path).write_text(result.stdout, encoding="utf-8")
 
     last_updates = {c["name"]: c["last_update"] for c in configs}
+    deprecated_names = {c["name"] for c in configs if c.get("deprecated")}
+    base_names_map = version_data.get("base_names") or {}
+    ci_repo_set = (set(base_names_map.values()) | {c["name"] for c in configs}) - deprecated_names
+    ci_runs = fetch_ci_runs(ci_repo_set)
 
     content = version_tmpl.render(
         last_check=last_check,
         last_updates=last_updates,
         configs=configs,
+        ci_runs=ci_runs,
         **version_data,
     )
     (REPO_ROOT / "docs" / "status.md").write_text(content, encoding="utf-8")
     print("Generated docs/status.md")
+
+    try:
+        builds_tmpl = env.get_template("build-history.mkdocs.j2")
+    except jinja2.TemplateNotFound:
+        builds_tmpl = None
+    if builds_tmpl is not None:
+        builds_content = builds_tmpl.render(
+            last_check=last_check,
+            configs=configs,
+            ci_runs=ci_runs,
+        )
+        (REPO_ROOT / "docs" / "builds.md").write_text(builds_content, encoding="utf-8")
+        print(f"Generated docs/builds.md ({len(ci_runs)} repo CI histories)")
 
     if versions_file.exists():
         (REPO_ROOT / "docs" / "daemonless-versions.json").write_text(

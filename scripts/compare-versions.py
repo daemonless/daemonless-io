@@ -26,12 +26,16 @@ Output JSON (contract consumed by version-status.mkdocs.j2 + the Discord notify)
   summary    : {current_count, outdated_count, error_count, warning_count}
 """
 
+import hashlib
 import json
 import os
+import random
 import re
 import subprocess
 import sys
 import time
+import urllib.error
+import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -43,96 +47,135 @@ ORG = "daemonless"
 OCI_TO_PKG = {"amd64": "amd64", "arm64": "aarch64", "riscv64": "riscv64"}
 
 
-def _sh(cmd, tries=3):
-    # Only "manifest unknown" means the tag is missing. Anything else (ghcr
-    # rate limits, timeouts) is retried: read as "missing", one blip put
-    # "No published tags found" on the status page for a live image.
+def pull_token_denied(package, org=ORG):
+    """True when ghcr.io refuses an anonymous pull token (package not published yet)."""
+    url = f"https://ghcr.io/token?scope=repository:{org}/{package}:pull&service=ghcr.io"
+    try:
+        with urllib.request.urlopen(url, timeout=15):
+            return False
+    except urllib.error.HTTPError as e:
+        return e.code == 403
+    except (urllib.error.URLError, OSError, TimeoutError):
+        return False
+
+
+def _skopeo(args, tries=5):
+    """Run skopeo and return (stdout_bytes, transient_failure).
+
+    Only "manifest unknown" means a tag is genuinely absent on ghcr.io. Any
+    other failure (503, EOF, rate limit, timeout) is retried with jittered
+    exponential backoff so a brief registry blip does not false-flag live images.
+    """
+    cmd = ["skopeo", *args]
     err = ""
     for attempt in range(tries):
-        r = subprocess.run(cmd, shell=True, capture_output=True, text=True)
-        if r.returncode == 0:
-            return r.stdout
-        err = r.stderr.strip()
-        if "manifest unknown" in err:
-            return ""
-        time.sleep(2 * (attempt + 1))
-    print(f"[warn] {cmd} failed after {tries} tries: {err[-300:]}", file=sys.stderr)
-    return ""
+        try:
+            r = subprocess.run(cmd, capture_output=True, timeout=45, check=False)
+        except subprocess.TimeoutExpired:
+            err = "timeout after 45s"
+        else:
+            if r.returncode == 0:
+                return r.stdout, False
+            err = r.stderr.decode("utf-8", errors="replace").strip()
+            if "manifest unknown" in err:
+                return b"", False
+        if attempt + 1 < tries:
+            time.sleep((2 ** attempt) + random.uniform(0.0, 1.0))
+    print(f"[warn] {' '.join(cmd)} failed after {tries} tries: {err[-300:]}", file=sys.stderr)
+    return b"", True
 
 
 # --------------------------------------------------------------------------
 # deployed: OCI version label, per arch, from the manifest list. No tag parsing.
 # --------------------------------------------------------------------------
 _deployed_cache = {}
+_digest_cache = {}
 
 
 def deployed_versions(repo, tag):
-    """{pkg_arch: version} from each per-arch image's OCI version label.
+    """({pkg_arch: version}, transient_failure) from each per-arch OCI version label.
 
-    Empty dict means the tag doesn't exist on ghcr (or carries no version label).
+    Empty dict with transient_failure=False means the tag doesn't exist on ghcr
+    (or carries no version label).
     """
     key = (repo, tag)
     if key in _deployed_cache:
-        return _deployed_cache[key]
+        return _deployed_cache[key], False
 
     base = f"ghcr.io/{ORG}/{repo}"
     result = {}
 
-    def label_of(ref):
+    def label_of(ref, arch=None):
+        override = ["--override-os", "freebsd"]
+        if arch:
+            override.extend(["--override-arch", arch])
+        out_bytes, failed = _skopeo(["inspect", *override, f"docker://{ref}"])
+        if not out_bytes:
+            return None, None, failed
         try:
-            cfg = json.loads(_sh(f"skopeo inspect docker://{ref}") or "{}")
+            cfg = json.loads(out_bytes)
         except json.JSONDecodeError:
-            return None, None
-        return cfg.get("Architecture"), (cfg.get("Labels") or {}).get(
-            "org.opencontainers.image.version"
+            return None, None, failed
+        return (
+            cfg.get("Architecture"),
+            (cfg.get("Labels") or {}).get("org.opencontainers.image.version"),
+            False,
         )
 
-    try:
-        raw = json.loads(_sh(f"skopeo inspect --raw docker://{base}:{tag}") or "{}")
-    except json.JSONDecodeError:
-        raw = {}
+    raw_bytes, failed = _skopeo(["inspect", "--raw", f"docker://{base}:{tag}"])
+    if not raw_bytes:
+        if not failed:
+            _digest_cache[key] = ""
+            _deployed_cache[key] = {}
+        return {}, failed
 
-    manifests = raw.get("manifests")
-    if manifests:  # multi-arch manifest list -> read each per-arch image's label
-        for m in manifests:
+    _digest_cache[key] = f"sha256:{hashlib.sha256(raw_bytes).hexdigest()}"
+    try:
+        raw = json.loads(raw_bytes)
+    except json.JSONDecodeError:
+        return {}, False
+
+    any_failed = False
+    if "manifests" in raw:  # multi-arch manifest list -> read each per-arch image's label
+        for m in raw.get("manifests") or []:
             plat = m.get("platform", {})
             arch = plat.get("architecture")
             if plat.get("os") != "freebsd" or arch not in OCI_TO_PKG:
                 continue  # skip attestations / non-freebsd entries
-            _, ver = label_of(f"{base}@{m['digest']}")
+            _, ver, sub_failed = label_of(f"{base}@{m['digest']}", arch=arch)
+            any_failed = any_failed or sub_failed
             if ver:
                 result[OCI_TO_PKG[arch]] = ver
-    else:  # single-arch image (or tag missing -> empty label)
-        arch, ver = label_of(f"{base}:{tag}")
+    else:  # single-arch OCI image manifest
+        arch, ver, sub_failed = label_of(f"{base}:{tag}")
+        any_failed = any_failed or sub_failed
         if arch in OCI_TO_PKG and ver:
             result[OCI_TO_PKG[arch]] = ver
 
-    _deployed_cache[key] = result
-    return result
+    if not any_failed:
+        _deployed_cache[key] = result
+    return result, any_failed
 
 
 # --------------------------------------------------------------------------
 # manifest digest, for telling a real tag alias from a version coincidence
 # --------------------------------------------------------------------------
-_digest_cache = {}
-
-
 def tag_digest(repo, tag):
     """Manifest digest of ghcr.io/<org>/<repo>:<tag>, or "" if it doesn't resolve.
 
-    Reads the Digest field out of the same plain `skopeo inspect` JSON that
-    deployed_versions() already relies on, rather than `--format`, which older
-    skopeo builds don't accept for inspect.
+    Hashes the raw manifest/index bytes so multi-arch FreeBSD indices (and
+    arm64-only indices like zensical:pkg-latest) never fail host OS/arch
+    instance selection on Linux or amd64 runners.
     """
     key = (repo, tag)
     if key not in _digest_cache:
-        try:
-            out = json.loads(
-                _sh(f"skopeo inspect docker://ghcr.io/{ORG}/{repo}:{tag}") or "{}"
-            )
-        except json.JSONDecodeError:
-            out = {}
-        _digest_cache[key] = (out.get("Digest") or "").strip()
+        raw_bytes, failed = _skopeo(["inspect", "--raw", f"docker://ghcr.io/{ORG}/{repo}:{tag}"])
+        if raw_bytes:
+            _digest_cache[key] = f"sha256:{hashlib.sha256(raw_bytes).hexdigest()}"
+        elif not failed:
+            _digest_cache[key] = ""
+        else:
+            return ""
     return _digest_cache[key]
 
 
@@ -253,10 +296,12 @@ def check_service(name, versions):
         checks.append(("latest", "upstream", True))
 
     display, deployed_arches, updates, warns, saw_any = {}, {}, [], [], False
+    transient_error = False
     for tag_key, entry_key, is_binary in checks:
         dep, resolved_tag = {}, None
         for cand in registry_tags(variant, entry_key):
-            dep = deployed_versions(base, cand)
+            dep, failed = deployed_versions(base, cand)
+            transient_error = transient_error or failed
             if dep:
                 resolved_tag = cand
                 break
@@ -287,18 +332,35 @@ def check_service(name, versions):
 
     return {"name": name, "base": base, "display": display,
             "deployed_arches": deployed_arches,
-            "updates": updates, "warnings": warns, "saw_any": saw_any}
+            "updates": updates, "warnings": warns,
+            "saw_any": saw_any, "transient_error": transient_error}
 
 
 # --------------------------------------------------------------------------
 def main():
     data = json.loads(VERSIONS_FILE.read_text())
     services = data.get("services", {})
+    workers = int(os.environ.get("COMPARE_WORKERS", "8"))
+
+    # Skip repositories whose package has never been published on ghcr.io yet
+    # (matching generate_docs.py's unpublished() gate so PR-only repos do not
+    # surface as false status-page errors before their first release).
+    service_names = sorted(services)
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        unpublished = {
+            name
+            for name, denied in zip(service_names, pool.map(pull_token_denied, service_names))
+            if denied
+        }
+    for name in sorted(unpublished):
+        print(f"Skipped {name}: not published on ghcr.io yet", file=sys.stderr)
 
     # Expand multi-version services into per-variant entries (postgres-14, ...),
     # tracking the base repo so the renderer can group + link them.
     expanded = {}
     for name, versions in services.items():
+        if name in unpublished:
+            continue
         if versions.get("type") == "multi-version":
             for vid, vv in versions.get("variants", {}).items():
                 expanded[f"{name}-{vid}"] = {"_base_name": name, "_variant": vid, **vv}
@@ -318,7 +380,6 @@ def main():
 
     # Each service is independent I/O (skopeo reads) -> run them concurrently.
     # ThreadPoolExecutor.map preserves input order, so output stays deterministic.
-    workers = int(os.environ.get("COMPARE_WORKERS", "12"))
     with ThreadPoolExecutor(max_workers=workers) as pool:
         results = list(pool.map(lambda kv: check_service(*kv), sorted(expanded.items())))
 
@@ -329,7 +390,12 @@ def main():
         base_names[name] = r["base"]
         warnings.extend(r["warnings"])
         if not r["saw_any"]:
-            errors.append({"name": name, "error": "No published tags found on ghcr.io"})
+            msg = (
+                "Failed to query ghcr.io after retries (transient registry error)"
+                if r.get("transient_error")
+                else "No published tags found on ghcr.io"
+            )
+            errors.append({"name": name, "error": msg})
             continue
         deployed_all[name] = r["display"]
         deployed_arches_all[name] = r["deployed_arches"]

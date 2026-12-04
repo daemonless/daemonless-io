@@ -3128,6 +3128,185 @@ details.deploy-customizer.is-modified > summary::before {
   color: #b91c1c !important;
 }
 
+.status-summary-pill--link {
+  text-decoration: none !important;
+  color: var(--md-typeset-a-color) !important;
+  border-color: rgba(239, 83, 80, 0.35);
+}
+
+.status-summary-pill--link:hover {
+  background: rgba(239, 83, 80, 0.12);
+}
+
+/* ── Option E: Unified Split Badge + Per-Arch Segments (/status/) ─────────── */
+.ci-seg {
+  display: inline-flex;
+  align-items: stretch;
+  border-radius: 6px;
+  overflow: hidden;
+  font-family: var(--md-code-font-family);
+  font-size: 0.68rem;
+  font-weight: 600;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  white-space: nowrap;
+}
+
+.ci-seg .k {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.18rem 0.48rem;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--md-default-fg-color--light) !important;
+  text-decoration: none !important;
+  border-right: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.ci-seg .k:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.ci-seg .seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  padding: 0.18rem 0.5rem;
+  text-decoration: none !important;
+  border-right: 1px solid rgba(255, 255, 255, 0.08);
+  transition: filter 0.15s ease;
+}
+
+.ci-seg .seg:last-child {
+  border-right: none;
+}
+
+.ci-seg a.seg:hover {
+  filter: brightness(1.16);
+}
+
+.ci-seg .seg.ok {
+  background: rgba(34, 197, 94, 0.18);
+  color: #86efac !important;
+}
+
+.ci-seg .seg.fail {
+  background: rgba(239, 68, 68, 0.22);
+  color: #fca5a5 !important;
+}
+
+.ci-seg .seg.run {
+  background: rgba(245, 158, 11, 0.20);
+  color: #fde68a !important;
+}
+
+.ci-seg .seg.na {
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--md-default-fg-color--lighter);
+}
+
+.ci-seg .led,
+.ci-split-spark .led {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.led.ok { background: #4ade80; }
+.led.fail { background: #f87171; }
+.led.run { background: #fbbf24; animation: ci-pulse 1.2s infinite; }
+
+/* ── Option F: Split Badge + 5-Run Sparkbar (/builds/) ───────────────────── */
+.ci-split-spark {
+  display: inline-flex;
+  align-items: stretch;
+  border-radius: 6px;
+  overflow: hidden;
+  font-family: var(--md-code-font-family);
+  font-size: 0.68rem;
+  font-weight: 600;
+  text-decoration: none !important;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  white-space: nowrap;
+}
+
+.ci-split-spark .k {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2rem 0.5rem;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--md-default-fg-color--light) !important;
+}
+
+.ci-split-spark .v {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.2rem 0.55rem;
+}
+
+.ci-split-spark.ok .v {
+  background: rgba(34, 197, 94, 0.18);
+  color: #86efac !important;
+}
+
+.ci-split-spark.fail .v {
+  background: rgba(239, 68, 68, 0.22);
+  color: #fca5a5 !important;
+}
+
+.ci-split-spark.run .v {
+  background: rgba(245, 158, 11, 0.20);
+  color: #fde68a !important;
+}
+
+.spark-bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2.5px;
+  height: 13px;
+}
+
+.spark-bars i {
+  display: block;
+  width: 3.5px;
+  border-radius: 2px;
+}
+
+.spark-bars i.ok { height: 12px; background: #4ade80; }
+.spark-bars i.fail { height: 8px; background: #f87171; }
+.spark-bars i.run { height: 10px; background: #fbbf24; animation: ci-pulse 1.2s infinite; }
+
+[data-md-color-scheme="default"] .ci-seg,
+[data-md-color-scheme="default"] .ci-split-spark {
+  border-color: rgba(0, 0, 0, 0.14);
+}
+
+[data-md-color-scheme="default"] .ci-seg .k,
+[data-md-color-scheme="default"] .ci-split-spark .k {
+  background: rgba(0, 0, 0, 0.06);
+}
+
+[data-md-color-scheme="default"] .ci-seg .seg.ok,
+[data-md-color-scheme="default"] .ci-split-spark.ok .v {
+  color: #15803d !important;
+}
+
+[data-md-color-scheme="default"] .ci-seg .seg.fail,
+[data-md-color-scheme="default"] .ci-split-spark.fail .v {
+  color: #b91c1c !important;
+}
+
+[data-md-color-scheme="default"] .ci-seg .seg.run,
+[data-md-color-scheme="default"] .ci-split-spark.run .v {
+  color: #b45309 !important;
+}
+
+@keyframes ci-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
 /* ── Daemonless Appliances Hub (/guides/appliances/) ─────────────────────── */
 .ap-hero {
   padding-bottom: 1.5rem;
