@@ -3058,21 +3058,84 @@ details.deploy-customizer.is-modified > summary::before {
   overflow-x: auto;
 }
 
-.status-table-wrap table td:nth-child(4),
-.status-table-wrap table th:nth-child(4) {
+.status-table-wrap table td:nth-child(4) {
+  padding-top: 0.45rem;
+  padding-bottom: 0.45rem;
+}
+
+.status-table-wrap table td:last-child,
+.status-table-wrap table th:last-child {
+  white-space: nowrap;
+}
+
+.tag-ver-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.tag-ver-row {
+  display: grid;
+  grid-template-columns: minmax(9.5rem, 12.5rem) minmax(11rem, 1fr);
+  gap: 0.75rem;
+  align-items: baseline;
+  padding: 0.26rem 0;
+}
+
+.tag-ver-row:first-child {
+  padding-top: 0;
+}
+
+.tag-ver-row:last-child {
+  padding-bottom: 0;
+}
+
+.tag-ver-row + .tag-ver-row {
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+[data-md-color-scheme="default"] .tag-ver-row + .tag-ver-row {
+  border-top-color: rgba(0, 0, 0, 0.07);
+}
+
+.tag-ver-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  align-items: center;
+}
+
+.tag-ver-tags code {
+  white-space: nowrap;
+}
+
+.tag-ver-vers {
+  display: flex;
+  flex-direction: column;
+  gap: 0.14rem;
+  min-width: 0;
+}
+
+.tag-ver-line {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.2rem;
   white-space: nowrap;
 }
 
 .arch-badge {
   display: inline-block;
-  padding: 0.05rem 0.35rem;
-  font-size: 0.65rem;
+  min-width: 2.7rem;
+  text-align: center;
+  padding: 0.04rem 0.32rem;
+  font-size: 0.62rem;
+  line-height: 1.3;
   font-family: var(--md-code-font-family, monospace);
   font-weight: 600;
   border-radius: 3px;
   background: var(--md-default-fg-color--lightest);
   color: var(--md-default-fg-color);
-  margin-right: 0.3rem;
+  margin-right: 0.25rem;
   vertical-align: middle;
 }
 
@@ -3080,6 +3143,18 @@ details.deploy-customizer.is-modified > summary::before {
   background: rgba(255, 152, 0, 0.2);
   color: #ff9800;
   border: 1px solid rgba(255, 152, 0, 0.4);
+}
+
+.ver-arrow {
+  opacity: 0.55;
+}
+
+.ver-new {
+  color: #fbbf24;
+}
+
+[data-md-color-scheme="default"] .ver-new {
+  color: #b45309;
 }
 
 .outdated.partial {

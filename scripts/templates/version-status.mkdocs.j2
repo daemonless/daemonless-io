@@ -36,7 +36,6 @@ hide:
   <span class="status-summary-pill{% if summary.outdated_count %} status-summary-pill--warn{% endif %}"><svg class="twemoji outdated" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c5.53 0 10 4.47 10 10s-4.47 10-10 10S2 17.53 2 12 6.47 2 12 2m3.59 5L12 10.59 8.41 7 7 8.41 10.59 12 7 15.59 8.41 17 12 13.41 15.59 17 17 15.59 13.41 12 17 8.41z"/></svg> <strong>{{ summary.outdated_count or 0 }}</strong> Outdated{% if summary.outdated_amd64 is defined and (summary.outdated_amd64 or summary.outdated_aarch64) %} <small>(amd64: {{ summary.outdated_amd64 }} · arm64: {{ summary.outdated_aarch64 }})</small>{% endif %}</span>
   {% if summary.warning_count %}<span class="status-summary-pill status-summary-pill--warn"><svg class="twemoji" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 13h-2V7h2m0 10h-2v-2h2M12 2A10 10 0 0 0 2 12a10 10 0 0 0 10 10 10 10 0 0 0 10-10A10 10 0 0 0 12 2"/></svg> <strong>{{ summary.warning_count }}</strong> Warnings</span>{% endif %}
   {% if summary.error_count %}<span class="status-summary-pill status-summary-pill--warn"><svg class="twemoji" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 13h-2V7h2m0 10h-2v-2h2M12 2A10 10 0 0 0 2 12a10 10 0 0 0 10 10 10 10 0 0 0 10-10A10 10 0 0 0 12 2"/></svg> <strong>{{ summary.error_count }}</strong> Errors</span>{% endif %}
-  <a class="status-summary-pill status-summary-pill--link" href="/builds/">Build History ↗</a>
 </div>
 {% endif %}
 
@@ -76,8 +75,8 @@ hide:
 
 <div class="status-table-wrap" markdown>
 
-| Status | | Image | Tags | Version | CI Workflow | Last Update |
-|:------:|:---:|-------|------|---------|:-----------:|:-----------:|
+| Status | | Image | Tags & Versions | CI Workflow | Last Update |
+|:------:|:---:|-------|-----------------|:-----------:|:-----------:|
 {%- for name in deployed | sort %}
 {%- set svc_deployed = deployed[name] %}
 {%- set base_repo = base_names[name] if base_names is defined and name in base_names else name %}
@@ -88,8 +87,7 @@ hide:
 {%- set svc_config = configs | selectattr('name', 'equalto', base_repo) | first if configs is defined else none %}
 {%- set has_outdated = [] %}
 {%- set supported_arches = [] %}
-{%- set tag_cell = [] %}
-{%- set ver_cell = [] %}
+{%- set tag_ver_rows = [] %}
 {%- for tag in svc_deployed | sort %}
 {%- set tag_arches = deployed_arches[name][tag] if deployed_arches is defined and name in deployed_arches and tag in deployed_arches[name] else {'amd64': svc_deployed[tag]} %}
 {%- for arch in tag_arches %}
@@ -101,32 +99,43 @@ hide:
 {%- set is_outdated_tag = (name, tag) in outdated_lookup %}
 {%- set tag_updates = outdated_lookup[(name, tag)] if is_outdated_tag else {} %}
 {%- set tag_list = svc_tags[tag] if tag in svc_tags else [variant_prefix ~ tag] %}
-{%- set _ = tag_cell.append('`' ~ tag_list | join('`, `') ~ '`') %}
+{%- set tag_html = '<code>' ~ (tag_list | join('</code> <code>')) ~ '</code>' %}
+{%- set ordered_arches = [] %}
+{%- for a_key in ['amd64', 'aarch64', 'arm64'] %}
+  {%- if a_key in tag_arches %}{%- set _ = ordered_arches.append(a_key) %}{%- endif %}
+{%- endfor %}
+{%- for a_key in tag_arches | sort %}
+  {%- if a_key not in ordered_arches %}{%- set _ = ordered_arches.append(a_key) %}{%- endif %}
+{%- endfor %}
 {%- if not is_outdated_tag %}
   {%- set unique_vers = tag_arches.values() | unique | list %}
   {%- if unique_vers | length == 1 %}
-    {%- set _ = ver_cell.append(unique_vers[0]) %}
+    {%- set ver_html = unique_vers[0] %}
   {%- else %}
     {%- set lines = [] %}
-    {%- for arch, ver in tag_arches | dictsort %}
-      {%- set _ = lines.append('<span class="arch-badge arch-' ~ (arch | replace("aarch64", "arm64")) ~ '">' ~ (arch | replace("aarch64", "arm64")) ~ '</span> ' ~ ver) %}
+    {%- for arch in ordered_arches %}
+      {%- set ver = tag_arches[arch] %}
+      {%- set arch_name = arch | replace("aarch64", "arm64") %}
+      {%- set _ = lines.append('<span class="tag-ver-line"><span class="arch-badge arch-' ~ arch_name ~ '">' ~ arch_name ~ '</span> ' ~ ver ~ '</span>') %}
     {%- endfor %}
-    {%- set _ = ver_cell.append(lines | join('<br>')) %}
+    {%- set ver_html = lines | join('') %}
   {%- endif %}
 {%- else %}
   {%- set lines = [] %}
-  {%- for arch, dep_ver in tag_arches | dictsort %}
+  {%- for arch in ordered_arches %}
+    {%- set dep_ver = tag_arches[arch] %}
     {%- set arch_name = arch | replace("aarch64", "arm64") %}
     {%- if arch in tag_updates %}
       {%- set u = tag_updates[arch] %}
-      {%- set _ = lines.append('<span class="arch-badge arch-warn arch-' ~ arch_name ~ '">' ~ arch_name ~ '</span> ' ~ u.deployed ~ ' → **' ~ (u.available | replace('v', '', 1)) ~ '**') %}
+      {%- set _ = lines.append('<span class="tag-ver-line"><span class="arch-badge arch-warn arch-' ~ arch_name ~ '">' ~ arch_name ~ '</span> ' ~ u.deployed ~ ' <span class="ver-arrow">→</span> <strong class="ver-new">' ~ (u.available | replace('v', '', 1)) ~ '</strong></span>') %}
       {%- set _ = has_outdated.append(arch_name) %}
     {%- else %}
-      {%- set _ = lines.append('<span class="arch-badge arch-' ~ arch_name ~ '">' ~ arch_name ~ '</span> ' ~ dep_ver) %}
+      {%- set _ = lines.append('<span class="tag-ver-line"><span class="arch-badge arch-' ~ arch_name ~ '">' ~ arch_name ~ '</span> ' ~ dep_ver ~ '</span>') %}
     {%- endif %}
   {%- endfor %}
-  {%- set _ = ver_cell.append(lines | join('<br>')) %}
+  {%- set ver_html = lines | join('') %}
 {%- endif %}
+{%- set _ = tag_ver_rows.append('<span class="tag-ver-row"><span class="tag-ver-tags">' ~ tag_html ~ '</span><span class="tag-ver-vers">' ~ ver_html ~ '</span></span>') %}
 {%- endfor %}
 {%- set row_classes = [] %}
 {%- if 'amd64' in supported_arches %}{%- set _ = row_classes.append('has-amd64') %}{%- endif %}
@@ -152,8 +161,16 @@ hide:
 {%- set amd64_title = ('GitHub Actions amd64: ' ~ repo_ci.label ~ ' (' ~ repo_ci.latest_date ~ ')') if repo_ci.state is defined else ('GitHub Actions amd64 workflow') %}
 {%- set arm64_ci = 'run' if 'arm64' in has_outdated else 'ok' %}
 {%- set arm64_title = 'arm64 update queued on army' if 'arm64' in has_outdated else 'arm64 current on ghcr.io' %}
-{%- set ci_cell = '<span class="ci-seg"><a class="k" href="/builds/#' ~ base_repo ~ '" title="Last 5 CI builds for ' ~ base_repo ~ '">build</a><a class="seg ' ~ amd64_ci ~ '" href="' ~ actions_url ~ '" target="_blank" rel="noopener" title="' ~ amd64_title ~ '"><span class="led ' ~ amd64_ci ~ '"></span>amd64</a>' ~ ('<a class="seg ' ~ arm64_ci ~ '" href="' ~ actions_url ~ '" target="_blank" rel="noopener" title="' ~ arm64_title ~ '"><span class="led ' ~ arm64_ci ~ '"></span>arm64</a>' if 'arm64' in supported_arches else '<span class="seg na" title="amd64 only">arm64 —</span>') ~ '</span>' %}
-| {{ status_icon }} | {% if svc_config and svc_config.logo_dark %}<img class="app-logo-col no-glb" src="/images/logos/{{ svc_config.logo }}#only-light" alt="{{ name }}"><img class="app-logo-col no-glb" src="/images/logos/{{ svc_config.logo_dark }}#only-dark" alt="{{ name }}">{% elif svc_config and svc_config.logo %}<img class="app-logo-col no-glb" src="/images/logos/{{ svc_config.logo }}" alt="{{ name }}">{% elif svc_config %}{{ svc_config.icon }}{% else %}:material-docker:{% endif %} | {% if svc_config %}[**{{ name }}**](images/{{ base_repo }}.md){% else %}**{{ name }}**{% endif %}{% if svc_config and svc_config.deprecated %} <span class="fleet-badge fleet-badge--deprecated">Deprecated</span>{% endif %}<span class="row-meta {{ row_classes | join(' ') }}" data-search="{{ name }} {{ base_repo }}" style="display:none"></span> | {{ tag_cell | join('<br>') }} | {{ ver_cell | join('<br>') }} | {{ ci_cell }} | [{{ svc_update }}](https://github.com/daemonless/{{ base_repo }}/commits){target=_blank} |
+{%- set bars = [] %}
+{%- if repo_ci.runs is defined %}
+  {%- for r in repo_ci.runs %}
+    {%- set _ = bars.append('<i class="' ~ r.state ~ '" title="' ~ r.date ~ ': ' ~ r.conclusion ~ '"></i>') %}
+  {%- endfor %}
+{%- endif %}
+{%- set history_title = ('Last ' ~ repo_ci.total ~ ' main runs: ' ~ repo_ci.passed ~ '/' ~ repo_ci.total ~ ' passed') if repo_ci.total is defined else ('GitHub Actions workflow') %}
+{%- set left_seg = ('<a class="k" href="' ~ actions_url ~ '" target="_blank" rel="noopener" title="' ~ history_title ~ '"><span class="spark-bars">' ~ (bars | join('')) ~ '</span></a>') if bars else ('<a class="k" href="' ~ actions_url ~ '" target="_blank" rel="noopener" title="' ~ history_title ~ '">build</a>') %}
+{%- set ci_cell = '<span class="ci-seg">' ~ left_seg ~ '<a class="seg ' ~ amd64_ci ~ '" href="' ~ actions_url ~ '" target="_blank" rel="noopener" title="' ~ amd64_title ~ '"><span class="led ' ~ amd64_ci ~ '"></span>amd64</a>' ~ ('<a class="seg ' ~ arm64_ci ~ '" href="' ~ actions_url ~ '" target="_blank" rel="noopener" title="' ~ arm64_title ~ '"><span class="led ' ~ arm64_ci ~ '"></span>arm64</a>' if 'arm64' in supported_arches else '<span class="seg na" title="amd64 only">arm64 —</span>') ~ '</span>' %}
+| {{ status_icon }} | {% if svc_config and svc_config.logo_dark %}<img class="app-logo-col no-glb" src="/images/logos/{{ svc_config.logo }}#only-light" alt="{{ name }}"><img class="app-logo-col no-glb" src="/images/logos/{{ svc_config.logo_dark }}#only-dark" alt="{{ name }}">{% elif svc_config and svc_config.logo %}<img class="app-logo-col no-glb" src="/images/logos/{{ svc_config.logo }}" alt="{{ name }}">{% elif svc_config %}{{ svc_config.icon }}{% else %}:material-docker:{% endif %} | {% if svc_config %}[**{{ name }}**](images/{{ base_repo }}.md){% else %}**{{ name }}**{% endif %}{% if svc_config and svc_config.deprecated %} <span class="fleet-badge fleet-badge--deprecated">Deprecated</span>{% endif %}<span class="row-meta {{ row_classes | join(' ') }}" data-search="{{ name }} {{ base_repo }}" style="display:none"></span> | <span class="tag-ver-list">{{ tag_ver_rows | join('') }}</span> | {{ ci_cell }} | [{{ svc_update }}](https://github.com/daemonless/{{ base_repo }}/commits){target=_blank} |
 {%- endfor %}
 
 </div>

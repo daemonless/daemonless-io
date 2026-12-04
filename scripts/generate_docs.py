@@ -274,7 +274,7 @@ def fetch_ci_runs(repo_names) -> dict:
 
 
 def generate_status_page(configs):
-    """Generate docs/images/index.md (catalog), docs/status.md, and docs/builds.md."""
+    """Generate docs/images/index.md (catalog) and docs/status.md."""
     try:
         overview_tmpl = env.get_template("status.mkdocs.j2")
         version_tmpl = env.get_template("version-status.mkdocs.j2")
@@ -295,16 +295,8 @@ def generate_status_page(configs):
             entry["count"] += 1
             entry["names"].append(c["title"])
 
-    content = overview_tmpl.render(
-        configs=configs,
-        categories=[c for c in VALID_CATEGORIES if c != "Base"],
-        folded_children=folded_children,
-    )
-    DOCS_DIR.mkdir(parents=True, exist_ok=True)
-    (DOCS_DIR / "index.md").write_text(content, encoding="utf-8")
-    print("Generated docs/images/index.md")
-
-    # Version status
+    # Version status & CI history (computed before rendering catalog so all
+    # three hub views share identical counts in the Catalog / Status / Builds bar).
     versions_file = REPO_ROOT / "daemonless-versions.json"
     last_check = "unknown"
     if versions_file.exists():
@@ -330,6 +322,15 @@ def generate_status_page(configs):
     ci_repo_set = (set(base_names_map.values()) | {c["name"] for c in configs}) - deprecated_names
     ci_runs = fetch_ci_runs(ci_repo_set)
 
+    content = overview_tmpl.render(
+        configs=configs,
+        categories=[c for c in VALID_CATEGORIES if c != "Base"],
+        folded_children=folded_children,
+    )
+    DOCS_DIR.mkdir(parents=True, exist_ok=True)
+    (DOCS_DIR / "index.md").write_text(content, encoding="utf-8")
+    print("Generated docs/images/index.md")
+
     content = version_tmpl.render(
         last_check=last_check,
         last_updates=last_updates,
@@ -338,20 +339,7 @@ def generate_status_page(configs):
         **version_data,
     )
     (REPO_ROOT / "docs" / "status.md").write_text(content, encoding="utf-8")
-    print("Generated docs/status.md")
-
-    try:
-        builds_tmpl = env.get_template("build-history.mkdocs.j2")
-    except jinja2.TemplateNotFound:
-        builds_tmpl = None
-    if builds_tmpl is not None:
-        builds_content = builds_tmpl.render(
-            last_check=last_check,
-            configs=configs,
-            ci_runs=ci_runs,
-        )
-        (REPO_ROOT / "docs" / "builds.md").write_text(builds_content, encoding="utf-8")
-        print(f"Generated docs/builds.md ({len(ci_runs)} repo CI histories)")
+    print(f"Generated docs/status.md ({len(ci_runs)} repo CI histories)")
 
     if versions_file.exists():
         (REPO_ROOT / "docs" / "daemonless-versions.json").write_text(
