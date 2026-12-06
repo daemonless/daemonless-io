@@ -219,7 +219,7 @@ pw groupmod -n appjail -m "$USER"
 
 Where `$USER` is your user. For these changes to take effect, you must log back into the system if you are adding yourself.
 
-Similarly, there is a variant for `appjail-config` named `appjail-config-user`. The instructions for using it are similar to the above:
+Similarly, there is a rule for `appjail-config`. The instructions for using it are similar to the above:
 
 ```
 permit nopass :appjail as root cmd appjail-config
@@ -229,7 +229,7 @@ To test the changes above, simply run the following as a non-root user:
 
 ```bash
 appjail help
-appjail-config-user help
+appjail-config help
 ```
 
 See also: [Trusted Users on AppJail Handbook](https://appjail.readthedocs.io/en/latest/trusted-users/).
