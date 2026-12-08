@@ -2,6 +2,8 @@
 
 PYTHON = python3
 SCRIPTS_DIR = scripts
+RP_SRC ?= ../reverse-proxy-src
+PKGCACHE_SRC ?= ../pkg-cache
 
 # Zensical SSG
 ZENSICAL = zensical
@@ -11,7 +13,7 @@ ZEN_CONFIG = zensical.toml
 # 200000 exceeds the hard limit and errors). Never fail the recipe over it.
 ZEN_ULIMIT = ulimit -n $$(ulimit -Hn) 2>/dev/null || true;
 
-.PHONY: all fetch generate generate-images generate-guides generate-architecture generate-policy build clean serve status help
+.PHONY: all fetch generate generate-images generate-guides generate-architecture generate-policy build build-demos clean serve status help
 
 # Default target: Generate everything and build the site
 all: generate build
@@ -62,6 +64,12 @@ generate-policy:
 build:
 	@echo "==> Building site with Zensical..."
 	$(ZEN_ULIMIT) $(ZENSICAL) build -f $(ZEN_CONFIG)
+	@$(PYTHON) $(SCRIPTS_DIR)/check-rendered.py site
+
+# Build interactive Reverse Proxy and Package Cache browser demos into site/
+build-demos:
+	@echo "==> Building interactive appliance demos..."
+	RP_SRC="$(RP_SRC)" PKGCACHE_SRC="$(PKGCACHE_SRC)" sh $(SCRIPTS_DIR)/build-demos.sh site
 	@$(PYTHON) $(SCRIPTS_DIR)/check-rendered.py site
 
 # Preview the Zensical build at :8001

@@ -43,6 +43,7 @@ hide:
 
   <div class="rp-hero-buttons">
     <a href="#install" class="md-button md-button--primary">Install</a>
+    <a href="demo/" target="_blank" rel="noopener" class="md-button">Try Live Demo</a>
     <a href="setup/" class="md-button">Setup guide</a>
     <a href="#walkthrough" class="md-button">Watch walkthrough</a>
     <a href="#tour" class="md-button">Explore the interface</a>
@@ -611,6 +612,7 @@ services:
       <span style="font-size: 0.86rem; color: var(--md-default-fg-color--light);">Admin UI, API, and CLI built in Go and Svelte; Caddy built from source.</span>
     </div>
     <div class="rp-footer-links">
+      <a href="demo/" target="_blank" rel="noopener">Live demo</a>
       <a href="setup/">Documentation</a>
       <a href="https://github.com/daemonless/reverse-proxy-src">Code (reverse-proxy-src)</a>
       <a href="https://github.com/daemonless/reverse-proxy">Image and CIT (reverse-proxy)</a>
