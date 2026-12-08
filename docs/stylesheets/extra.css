@@ -2719,6 +2719,10 @@ h1 .app-icon {
   color: var(--md-primary-fg-color);
 }
 
+.fleet-expand-btn[hidden] {
+  display: none !important;
+}
+
 /* Inline Deployment Customizer (<details class="deploy-customizer">) */
 details.deploy-customizer {
   margin: 0.85rem 0 1rem;
