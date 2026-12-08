@@ -45,9 +45,25 @@ jobs:
           repository: daemonless/dbuild
           path: dbuild
 
+      - uses: actions/checkout@v7
+        with:
+          repository: daemonless/reverse-proxy-src
+          path: reverse-proxy-src
+
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: reverse-proxy-src/go.mod
+          cache-dependency-path: reverse-proxy-src/go.sum
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: reverse-proxy-src/ui/package-lock.json
 
       - name: Install dependencies
         run: |
@@ -72,6 +88,7 @@ jobs:
         run: |
           cd daemonless-io
           make build
+          make build-demos
 
       - name: Commit generated changes
         env:

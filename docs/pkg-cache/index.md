@@ -32,6 +32,7 @@ hide:
 
 <div class="rp-hero-buttons" markdown>
   [Install](#install){ .md-button .md-button--primary }
+  <a href="demo/" target="_blank" rel="noopener" class="md-button">Try Live Demo</a>
   [Setup and ZFS guide](setup.md){ .md-button }
   [Client commands](#clients){ .md-button }
   [Image spec](../images/pkg-cache.md){ .md-button }
@@ -517,6 +518,7 @@ Signature checking stays on every client. FreeBSD `pkg` fingerprints, Debian and
 **Open source (`BSD-2-Clause`)**: built on `nginx` (`nginx-base` on FreeBSD, Linux (Alpine) with `nginx` and `s6` on Linux).
 </div>
 <div class="rp-footer-links" markdown>
+<a href="demo/" target="_blank" rel="noopener">Live demo</a>
 [:fontawesome-brands-github: daemonless/pkg-cache](https://github.com/daemonless/pkg-cache)
 [:material-package-variant: Image spec](../images/pkg-cache.md)
 [:material-shield-check: Reverse Proxy](../reverse-proxy/index.md)
