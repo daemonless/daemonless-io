@@ -925,7 +925,7 @@
   function syncCatalogUrl(scopeFilter, categoryFilter, rawQuery) {
     if (!document.getElementById("fleet-active-grid")) return;
     const params = new URLSearchParams(window.location.search);
-    if (scopeFilter && scopeFilter !== "apps") params.set("scope", scopeFilter);
+    if (scopeFilter && scopeFilter !== "all") params.set("scope", scopeFilter);
     else params.delete("scope");
     if (categoryFilter && categoryFilter !== "all") params.set("category", categoryFilter);
     else params.delete("category");
@@ -980,8 +980,9 @@
     });
   }
 
-  function updateExpandButtons() {
+  function updateExpandButtons(scopeFilter) {
     document.querySelectorAll(".fleet-expand-btn[data-expand-parent]").forEach((btn) => {
+      btn.hidden = scopeFilter === "all";
       const parent = btn.dataset.expandParent;
       const open = expandedParents.has(parent);
       const count = btn.dataset.count || "";
@@ -998,7 +999,7 @@
     const hasQuery = rawQuery.length > 0;
 
     const scopeBtn = document.querySelector(".fleet-scope-btn.active");
-    const scopeFilter = scopeBtn ? scopeBtn.dataset.scope : "apps";
+    const scopeFilter = scopeBtn ? scopeBtn.dataset.scope : "all";
 
     const statusChip = document.querySelector(".status-chip.active");
     const statusFilter = statusChip ? statusChip.dataset.filter : "all";
@@ -1008,7 +1009,7 @@
     const activeGrid = document.getElementById("fleet-active-grid");
     if (activeGrid) {
       updateCategoryCountsForScope(activeGrid, scopeFilter, hasQuery);
-      updateExpandButtons();
+      updateExpandButtons(scopeFilter);
     }
 
     const catTab = document.querySelector(".fleet-cat-tab.active");
@@ -1100,7 +1101,7 @@
       });
 
       const header = table.previousElementSibling;
-      const isFiltering = hasQuery || statusFilter !== "all" || archFilter !== "all" || categoryFilter !== "all" || scopeFilter !== "apps";
+      const isFiltering = hasQuery || statusFilter !== "all" || archFilter !== "all" || categoryFilter !== "all" || scopeFilter !== "all";
       if (matchCount === 0 && isFiltering) {
         table.style.display = "none";
         if (header && (header.tagName.startsWith("H") || header.tagName === "P")) {
@@ -1148,7 +1149,7 @@
     const countEl = document.getElementById("fleet-count");
     const emptyEl = document.getElementById("fleet-empty-state");
     if (headingEl && countEl && activeGrid) {
-      headingEl.textContent = categoryFilter === "all" ? (SCOPE_LABELS[scopeFilter] || "Applications") : categoryFilter;
+      headingEl.textContent = categoryFilter === "all" ? (SCOPE_LABELS[scopeFilter] || "All Images") : categoryFilter;
       if (hasQuery || categoryFilter !== "all") {
         countEl.textContent = "Showing " + activeCardMatches + " of " + scopeTotal + " FreeBSD OCI images";
       } else {
@@ -1174,7 +1175,7 @@
     setFleetView(savedView === "table" ? "table" : "cards");
 
     const params = new URLSearchParams(window.location.search);
-    const urlScope = params.get("scope") || "apps";
+    const urlScope = params.get("scope") || "all";
     const urlCat = params.get("category") || "all";
     const urlQuery = params.get("q") || "";
 
@@ -1182,7 +1183,7 @@
     if (input) input.value = urlQuery;
 
     const validScopes = Array.from(document.querySelectorAll(".fleet-scope-btn")).map((b) => b.dataset.scope);
-    const activeScope = validScopes.includes(urlScope) ? urlScope : "apps";
+    const activeScope = validScopes.includes(urlScope) ? urlScope : "all";
     document.querySelectorAll(".fleet-scope-btn").forEach((btn) => {
       const active = btn.dataset.scope === activeScope;
       btn.classList.toggle("active", active);
@@ -1197,7 +1198,7 @@
       tab.setAttribute("aria-pressed", active ? "true" : "false");
     });
 
-    updateTableFilters(false);
+    updateTableFilters(params.has("scope"));
   }
 
   // ── 3. Status Timestamp Humanizer ──────────────────────────────────────────
@@ -1269,7 +1270,7 @@
       const input = document.getElementById("image-search");
       if (input) input.value = "";
       document.querySelectorAll(".fleet-scope-btn").forEach((b) => {
-        const active = b.dataset.scope === "apps";
+        const active = b.dataset.scope === "all";
         b.classList.toggle("active", active);
         b.setAttribute("aria-pressed", active ? "true" : "false");
       });

@@ -324,7 +324,7 @@ def generate_status_page(configs):
 
     content = overview_tmpl.render(
         configs=configs,
-        categories=[c for c in VALID_CATEGORIES if c != "Base"],
+        categories=list(VALID_CATEGORIES),
         folded_children=folded_children,
     )
     DOCS_DIR.mkdir(parents=True, exist_ok=True)

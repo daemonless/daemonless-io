@@ -24,7 +24,7 @@ hide:
   {%- endif %}
 {%- endfor %}
 {%- for cat in present_cats | sort %}
-  {%- if cat not in ordered_cats and cat != 'Base' %}
+  {%- if cat not in ordered_cats %}
     {%- set _ = ordered_cats.append(cat) %}
   {%- endif %}
 {%- endfor %}
@@ -82,7 +82,11 @@ FreeBSD-native OCI applications, multi-service stacks, and network appliances bu
     </div>
 
     <div class="fleet-scope-bar" role="group" aria-label="Filter by image scope">
-      <button type="button" class="fleet-scope-btn active" data-scope="apps" aria-pressed="true">
+      <button type="button" class="fleet-scope-btn active" data-scope="all" aria-pressed="true">
+        <span>All</span>
+        <span class="fleet-scope-count">{{ active_configs | length }}</span>
+      </button>
+      <button type="button" class="fleet-scope-btn" data-scope="apps" aria-pressed="false">
         <span>Apps</span>
         <span class="fleet-scope-count">{{ apps_top | length }}</span>
       </button>
@@ -98,20 +102,16 @@ FreeBSD-native OCI applications, multi-service stacks, and network appliances bu
         <span>Base &amp; CLI</span>
         <span class="fleet-scope-count">{{ base_cli_top | length }}</span>
       </button>
-      <button type="button" class="fleet-scope-btn" data-scope="all" aria-pressed="false">
-        <span>All</span>
-        <span class="fleet-scope-count">{{ active_configs | length }}</span>
-      </button>
     </div>
   </div>
 
   <div class="fleet-category-bar" id="fleet-category-bar" role="group" aria-label="Filter by category">
     <button type="button" class="fleet-cat-tab active" data-category="all" aria-pressed="true">
       <span>All Categories</span>
-      <span class="fleet-cat-count">{{ apps_top | length }}</span>
+      <span class="fleet-cat-count">{{ active_configs | length }}</span>
     </button>
     {%- for cat in ordered_cats %}
-    {%- set cat_count = apps_top | selectattr('category', 'equalto', cat) | list | length %}
+    {%- set cat_count = active_configs | selectattr('category', 'equalto', cat) | list | length %}
     <button type="button" class="fleet-cat-tab" data-category="{{ cat }}" aria-pressed="false">
       <span>{{ cat }}</span>
       <span class="fleet-cat-count">{{ cat_count }}</span>
@@ -122,8 +122,8 @@ FreeBSD-native OCI applications, multi-service stacks, and network appliances bu
 
 <div class="fleet-toolbar">
   <div class="fleet-toolbar__info">
-    <h2 id="fleet-heading" class="fleet-toolbar__title">Applications</h2>
-    <p id="fleet-count" class="fleet-toolbar__subtitle" aria-live="polite" data-total="{{ active_configs | length }}">{{ apps_top | length }} FreeBSD OCI applications</p>
+    <h2 id="fleet-heading" class="fleet-toolbar__title">All Images</h2>
+    <p id="fleet-count" class="fleet-toolbar__subtitle" aria-live="polite" data-total="{{ active_configs | length }}">{{ active_configs | length }} FreeBSD OCI images</p>
   </div>
   <div class="fleet-view-toggle" role="group" aria-label="View layout">
     <button type="button" class="fleet-view-btn active" data-view="cards" aria-pressed="true" title="Card view">
@@ -161,7 +161,7 @@ FreeBSD-native OCI applications, multi-service stacks, and network appliances bu
       data-app="{{ c.name }}"
       data-category="{{ c.category }}"
       data-scopes="{{ scopes | join(' ') }}"
-      {% if c.part_of %}data-part-of="{{ c.part_of }}" hidden{% endif %}
+      {% if c.part_of %}data-part-of="{{ c.part_of }}"{% endif %}
       data-search="{{ c.name }} {{ c.title }} {{ c.category }} {{ tags_str }} {{ (c.description or '') | replace('<br>', ' ') | replace('`', '') }} {{ child_info.names | join(' ') if child_info else '' }}">
       <div class="fleet-card__header">
         <div class="fleet-card__logo">
@@ -213,7 +213,7 @@ FreeBSD-native OCI applications, multi-service stacks, and network appliances bu
           {%- endif %}
           <a href="{{ c.repo_url }}/commits" target="_blank" rel="noopener" class="fleet-card__date" title="Last updated {{ c.last_update }}">{{ c.last_update }}</a>
           {%- if child_info %}
-          <button type="button" class="fleet-expand-btn" data-expand-parent="{{ c.name }}" data-count="{{ child_info.count }}" data-noun="{{ child_info.noun }}" aria-expanded="false" title="Show individual {{ child_info.noun }} in this suite">
+          <button type="button" class="fleet-expand-btn" data-expand-parent="{{ c.name }}" data-count="{{ child_info.count }}" data-noun="{{ child_info.noun }}" aria-expanded="false" title="Show individual {{ child_info.noun }} in this suite" hidden>
             +{{ child_info.count }} {{ child_info.noun }} ▾
           </button>
           {%- endif %}
