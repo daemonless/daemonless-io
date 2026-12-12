@@ -1,185 +1,242 @@
 ---
-title: "FreeBSD Container Networking: Bridge, Host, and VNET Modes"
-description: "Configure Podman networking on FreeBSD. Learn bridge mode with pf firewall, host networking for discovery, and VNET for isolation. Includes DNS setup guide."
+title: "FreeBSD Container Networking: Bridge, Host, VNET, and VLANs"
+description: "Configure container networking on FreeBSD across Podman, AppJail, and fjord: bridge/NAT with pf, host networking, VNET, LAN/VLAN interfaces, and container DNS."
 ---
 
-# Networking
+# Networking & VLANs
 
-FreeBSD Podman containers support several networking modes. Understanding which one to use is critical for connectivity and performance.
+FreeBSD containers support several networking models depending on whether you want isolated private subnets, shared host networking, or dedicated Layer 2 LAN/VLAN addresses.
 
-## Bridge Networking (Default)
+## Networking Modes at a Glance
 
-The container gets its own IP address on a virtual network (usually `10.88.0.0/16`).
+| Mode | IP Address | Port Mapping | `pf` Firewall Required? | Best For |
+|------|------------|--------------|-------------------------|----------|
+| **Private Bridge / Virtual Network** | Private subnet (e.g. `10.88.x.x` or `10.0.0.x`) | Yes (`-p` / `expose`) | Yes (NAT + redirects) | Most apps and multi-container stacks |
+| **Host / Shared** | Shared with host | Not needed | No | Simple single-host setups, L2 discovery |
+| **VNET / LAN Bridge / VLAN** | Own stack & LAN/VLAN IP (DHCP or static) | Not needed | No (when bridged directly to LAN) | Dedicated LAN IPs, VPNs, UniFi, Home Assistant |
 
-### Port Forwarding
+For friendly `*.home.lan` hostnames and automatic HTTPS across bridge or LAN containers without memorizing port numbers, pair with the [Daemonless Reverse Proxy](../reverse-proxy/index.md) appliance.
 
-```bash
-podman run -d -p 7878:7878 --name radarr ghcr.io/daemonless/radarr:latest
-```
+## Runtime Configuration
 
-Maps container port to host port. Requires pf configuration.
+=== ":podman-podman: Podman"
 
-### Multiple Ports
+    ### Bridge Networking (Default)
 
-```bash
-podman run -d \
-  -p 80:80 \
-  -p 443:443 \
-  -p 8080:8080 \
-  --name traefik ghcr.io/daemonless/traefik:latest
-```
+    Containers receive a private IP on a CNI bridge (default `10.88.0.0/16`) and expose ports via `pf` redirects:
 
-### pf.conf Setup
+    ```bash
+    podman run -d -p 7878:7878 --name radarr ghcr.io/daemonless/radarr:latest
+    ```
 
-Add to `/etc/pf.conf`:
+    #### `pf.conf` Setup
 
-```
-# Primary network interface (replace em0 with your interface)
-ext_if="em0"
+    Add to `/etc/pf.conf` (replace `em0` with your external interface):
 
-# Podman container networking
-rdr-anchor "cni-rdr/*"
-nat-anchor "cni-rdr/*"
-table <cni-nat>
-nat on $ext_if inet from <cni-nat> to any -> ($ext_if)
-nat on $ext_if inet from 10.88.0.0/16 to any -> ($ext_if)
-```
+    ```
+    ext_if="em0"
 
-Enable local filtering:
+    # Podman container networking
+    rdr-anchor "cni-rdr/*"
+    nat-anchor "cni-rdr/*"
+    table <cni-nat>
+    nat on $ext_if inet from <cni-nat> to any -> ($ext_if)
+    nat on $ext_if inet from 10.88.0.0/16 to any -> ($ext_if)
+    ```
 
-```bash
-echo 'pf_load="YES"' >> /boot/loader.conf
-sysctl net.pf.filter_local=1
-echo 'net.pf.filter_local=1' >> /etc/sysctl.conf
-sysrc pf_enable=YES
-service pf restart
-```
+    Load `pf` from `/boot/loader.conf` and enable local filtering:
 
-pf only reads `net.pf.filter_local` when it is enabled, and `/etc/sysctl.conf` is applied before `kld_list` loads modules. Load pf from `/boot/loader.conf` so local jail traffic filtering takes effect at boot. Note that `pf` `rdr` does not redirect host loopback (`localhost:<port>`) traffic even with `net.pf.filter_local=1`—local probes from the host should target the container IP directly via `podman inspect -f '{{.NetworkSettings.IPAddress}}' <container>`.
+    ```bash
+    echo 'pf_load="YES"' >> /boot/loader.conf
+    sysctl net.pf.filter_local=1
+    echo 'net.pf.filter_local=1' >> /etc/sysctl.conf
+    sysrc pf_enable=YES
+    service pf restart
+    ```
 
-`sysctl net.pf.filter_local` can read `1` while pf is still ignoring it. It is active when `pfilctl heads` lists `pf:default-out` under `inet-local`.
+    `pf` only reads `net.pf.filter_local` when it is enabled, and `/etc/sysctl.conf` runs before `kld_list` loads modules. Load `pf` from `/boot/loader.conf` so local jail traffic filtering takes effect at boot. Note that `pf` `rdr` does not hairpin host loopback (`localhost:<port>`)—probe the container IP directly from the host via `podman inspect -f '{{.NetworkSettings.IPAddress}}' <container>`.
 
-!!! warning "Containers already running"
-    `service pf restart` empties the `<cni-nat>` table, so containers on Compose networks lose outbound access until they are restarted. To apply `net.pf.filter_local=1` without that, run `pfctl -d; pfctl -e`.
+    Verify local filtering is active when `pfilctl heads` lists `pf:default-out` under `inet-local`.
 
-## Host Networking
+    !!! warning "Containers already running"
+        `service pf restart` empties the `<cni-nat>` table, so containers on Compose networks lose outbound access until restarted. To apply `net.pf.filter_local=1` without clearing `<cni-nat>`, run `pfctl -d; pfctl -e`.
 
-The container shares the host's network stack directly. No separate IP address.
+    ### Host Networking
 
-```bash
-podman run -d --network=host --name unifi ghcr.io/daemonless/unifi:latest
-```
+    Shares the host's network stack directly with no `pf` rules required (useful for L2 discovery such as UniFi or SmokePing; `-p` flags are ignored):
 
-### Use Cases
+    ```bash
+    podman run -d --network=host --name unifi ghcr.io/daemonless/unifi:latest
+    ```
 
-- Applications needing L2 network discovery (UniFi adopting APs, SmokePing)
-- Avoiding NAT overhead
-- Simpler setup without pf configuration
+    ### Container DNS (`cni-dnsname`, Recommended)
 
-!!! note
-    Port mapping (`-p`) has no effect in host mode; the application listens on the host IP directly.
+    Install `cni-dnsname` so containers on a Compose or custom network resolve each other by service name (e.g. `postgres`, `redis`):
 
-| Pros | Cons |
-|------|------|
-| Simpler setup | Less isolation |
-| No pf config needed | Port conflicts possible |
-| Better performance | Container sees all host interfaces |
+    ```bash
+    pkg install cni-dnsname
+    ls /usr/local/libexec/cni/dnsname
+    ```
 
-## VNET (Virtual Network Stack)
+    !!! note "Recreate existing networks"
+        Podman only wires `dnsname` into networks created **after** `cni-dnsname` is installed. Recreate existing networks (`podman-compose down && podman network rm <net> && podman-compose up -d`) so DNS is active.
 
-VNET provides a private, isolated network stack for the jail.
+    ### VNET & LAN/VLAN Networking (`cni-epair`, No `pf` Required)
 
-```bash
-podman run -d --name gitea \
-  --annotation 'org.freebsd.jail.vnet=new' \
-  ghcr.io/daemonless/gitea:latest
-```
+    For a direct Layer 2 address on a physical LAN or 802.1Q VLAN subnet (DHCP or static CIDR) without `pf` NAT or port mappings, attach containers to a host `bridge` via [`cni-epair`](https://github.com/daemonless/cni-epair) (`pkg install cni-epair`).
 
-### Use Cases
+    1. Create a host bridge on your NIC (or VLAN trunk with `vlanfilter`) in `/etc/rc.conf` (if `em0` currently holds the host's primary IP or DHCP lease, move that address configuration onto `bridge0` per FreeBSD's `if_bridge(4)` rules):
 
-- Applications managing their own network interfaces or routing (WireGuard, Tailscale)
-- Higher isolation than bridge mode
+    ```bash
+    sysrc cloned_interfaces+="bridge0"
+    sysrc ifconfig_bridge0="addm em0 up"
+    service netif cloneup
+    ```
 
-### Limitations
+    2. Define `/usr/local/etc/cni/net.d/lan-bridge.conflist` pointing `"master"` at the host **bridge** (not the physical NIC):
 
-- **Port Forwarding:** Standard `-p` mapping not supported by stock ocijail with VNET. Access via container's internal IP.
-- **Kernel Support:** Requires VNET support (default in FreeBSD 13+).
+    ```json
+    {
+      "cniVersion": "0.4.0",
+      "name": "lan-bridge",
+      "plugins": [
+        {
+          "type": "epair",
+          "master": "bridge0",
+          "ipam": { "type": "dhcp" }
+        }
+      ]
+    }
+    ```
 
-## Container-to-Container Communication
+    3. Run containers on that network (`--network lan-bridge`):
 
-Multi-container apps (like Immich) need services to find each other. FreeBSD has some limitations here compared to Linux.
+    ```bash
+    podman run -d --name unifi --network lan-bridge ghcr.io/daemonless/unifi:latest
+    # Inspect the container's LAN IP (podman inspect returns empty on epair networks)
+    podman exec unifi ifconfig
+    ```
 
-### Option 1: Host Networking
+    !!! warning "`cni-epair` caveats"
+        - Do **not** use `podman network create --driver macvlan` on FreeBSD—create a `.conflist` with `"type": "epair"` instead.
+        - In DHCP mode, `cni-epair` runs `dhclient` on the **host** before moving the `epair` into the jail, so nothing runs inside the container.
+        - `podman inspect` does not report `epair` IPs; check the assigned address with `podman exec <container> ifconfig`.
 
-All containers share the host network and communicate via `localhost`. Simple, but every service binds host ports; with `cni-dnsname` packaged (Option 2), names on a bridge are the better default:
+=== ":appjail-appjail: AppJail"
 
-```yaml
-services:
-  app:
-    network_mode: host
-    environment:
-      - DB_HOSTNAME=localhost
-      - REDIS_HOSTNAME=localhost
-```
+    ### Virtual Networks (Default for Daemonless Bundles)
 
-| Pros | Cons |
-|------|------|
-| No extra setup | Port conflicts possible |
-| Works out of the box | Less isolation |
-| Matches Linux behavior | Services bind to host ports |
+    AppJail Virtual Networks give each jail an address on a private bridge (for example `10.0.0.0/24`) with optional NAT and port forwarding via `pf`.
 
-### Option 2: DNS Resolution (cni-dnsname, recommended)
+    Set your external interface in `/usr/local/etc/appjail/appjail.conf`:
 
-The `cni-dnsname` plugin enables containers to resolve each other by name (e.g., `postgres`, `redis`). This is required for multi-container apps like Immich and Mealie when using podman-compose.
+    ```
+    EXT_IF=em0
+    ```
 
-#### Installation
+    Enable IP forwarding and add AppJail's `pf` anchors to `/etc/pf.conf`:
 
-`cni-dnsname` is in the official FreeBSD ports tree as [`sysutils/cni-dnsname`](https://www.freshports.org/sysutils/cni-dnsname/):
+    ```bash
+    sysrc gateway_enable="YES"
+    sysctl net.inet.ip.forwarding=1
+    sysrc pf_enable="YES"
+    sysrc pflog_enable="YES"
+    cat << "EOF" >> /etc/pf.conf
+    nat-anchor "appjail-nat/jail/*"
+    nat-anchor "appjail-nat/network/*"
+    rdr-anchor "appjail-rdr/*"
+    EOF
+    service pf restart
+    service pflog restart
+    ```
 
-```bash
-pkg install cni-dnsname
-```
+    In `appjail-director.yml`, attach services to the default Virtual Network and expose ports:
 
-!!! note "Recreate existing networks"
-    Existing Podman networks (including the default `podman` network) are not updated automatically. Recreate them after installing `cni-dnsname` so DNS is wired into them.
+    ```yaml
+    options:
+      - virtualnet: ':<random> default'
+      - nat:
+    services:
+      radarr:
+        options:
+          - expose: '7878:7878'
+    ```
 
-#### Verify Installation
+    ### Bridge-Only VNET & IP Aliases (No `pf` Required)
 
-```bash
-ls /usr/local/libexec/cni/dnsname
-# Should exist
-```
+    To attach an AppJail OCI jail directly to an existing host bridge (`bridge0`) with its own LAN IP—requiring **no `pf` rules, no `virtualnet`, no `nat`, and no `expose:`**—configure `bridge:` in `appjail-director.yml` (keep the interface name `<= 12` characters so `sa_`/`sb_` fits `IFNAMSIZ`):
 
-With cni-dnsname installed, containers can resolve each other by name:
+    **Static LAN IP on `bridge0`**
 
-```bash
-# From inside one container, reach another by name
-ping immich_postgres
-fetch -o - http://immich_server:2283
-```
+    ```yaml
+    services:
+      radarr:
+        name: radarr
+        options:
+          - bridge: 'epair:radarr bridge:bridge0'
+          - ifconfig: 'sb_radarr:192.168.1.50/24'
+          - defaultrouter: '192.168.1.1'
+    ```
 
-### Option 3: Static IPs
+    **DHCP on `bridge0`**
 
-Look up or assign container IPs and use them directly:
+    ```yaml
+    services:
+      radarr:
+        name: radarr
+        options:
+          - bridge: 'epair:radarr bridge:bridge0'
+          - dhcp: 'sb_radarr'
+          - device: 'path bpf unhide'
+    ```
 
-```bash
-podman inspect -f '{{.NetworkSettings.IPAddress}}' radarr
-```
+    Unlike Podman's `cni-epair`, AppJail DHCP jails run `dhclient` inside the jail (hence `path bpf unhide`). See the [AppJail Networking Handbook](https://appjail.readthedocs.io/en/latest/networking/) for IP aliases and multi-bridge setups.
 
-Or create a network with static IPs in your compose file. More complex but avoids both host networking and dnsname.
+    ### Container DNS (`appjail-dns` + `dnsmasq`)
 
-## LAN & VLAN Networking (`cni-epair`)
+    To resolve jails by name on Virtual Networks, configure a stable `resolv.conf` and pair `appjail-dns` with `dnsmasq`:
 
-For services that require a direct Layer 2 address on a physical LAN or 802.1Q VLAN subnet (UniFi controller adoption, Home Assistant mDNS discovery, or dedicated service VLANs), attach the container through the [`cni-epair`](https://github.com/daemonless/cni-epair) plugin (`pkg install cni-epair`) using DHCP or a static CIDR on a host interface or VLAN parent (such as `igb0` or `vlan20`). In DHCP mode, `cni-epair` runs `dhclient` on the **host** before moving the `epair` into the jail, so nothing runs inside the container (only AppJail DHCP jails require in-jail `dhclient`).
+    ```bash
+    # Create a dedicated static interface for dnsmasq
+    sysrc cloned_interfaces+="tap0"
+    sysrc ifconfig_tap0_name="ajdns"
+    sysrc ifconfig_ajdns="inet 172.0.0.1/32"
+    service netif cloneup
+    service netif start ajdns
+    ```
 
-For friendly `.local` hostnames and automatic HTTPS across bridge or LAN containers without exposing raw port numbers, pair with the [Daemonless Reverse Proxy](../reverse-proxy/index.md) appliance. See [fjord's networking guide](https://fjord.daemonless.io/networking/) for automated bridge, LAN/VLAN, and reverse-proxy setup.
+    Point `/usr/local/etc/appjail/appjail.conf` to `/usr/local/etc/appjail/resolv.conf`:
 
-## Comparison Summary
+    ```
+    DEFAULT_RESOLV_CONF=/usr/local/etc/appjail/resolv.conf
+    ```
 
-| Feature | Bridge (Default) | Host | VNET |
-|---------|------------------|------|------|
-| **IP Address** | Private (10.88.x.x) | Shared with Host | Own stack (bridged to LAN or NATed) |
-| **Port Mapping** | Supported (`-p`) | Not needed | Not supported |
-| **Isolation** | High | Low | Very High |
-| **Best For** | Most Apps | Network Discovery | VPNs / High Isolation |
-| **pf Required** | Yes | No | Depends (No if bridged to LAN, Yes if NATed) |
+    Create `/usr/local/etc/appjail/resolv.conf`:
+
+    ```
+    nameserver 172.0.0.1
+    ```
+
+    Install and start `dnsmasq` and `appjail-dns` (restart `dnsmasq` once the Virtual Network bridge exists):
+
+    ```bash
+    pkg install dnsmasq
+    sysrc appjail_dns_enable="YES"
+    sysrc dnsmasq_enable="YES"
+    sysrc dnsmasq_conf="/usr/local/share/appjail/files/dnsmasq.conf"
+    touch /var/tmp/appjail-hosts
+    service dnsmasq start
+    service appjail-dns start
+    ```
+
+    Verify resolution with `host <jail-name>`. See [DNS on AppJail Handbook](https://appjail.readthedocs.io/en/latest/networking/DNS/).
+
+=== ":fjord-fjord: fjord"
+
+    fjord automates FreeBSD container networking across both Podman and AppJail:
+
+    - **Host prerequisites:** Checks and configures `pf`, `net.pf.filter_local`, `cni-dnsname`, and `cni-epair` (or AppJail Virtual Networks) during setup.
+    - **LAN & VLAN bridges:** Assigns containers their own LAN IP (DHCP or static) directly on your existing host bridge or VLAN without manual `pf` port maps.
+    - **Reverse Proxy integration:** Pairs with the Daemonless Reverse Proxy appliance for automatic `*.home.lan` hostnames and HTTPS.
+
+    See the [fjord Networking Guide](https://fjord.daemonless.io/networking/) for bridge, VLAN, and multi-network details.

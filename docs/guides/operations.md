@@ -1,139 +1,176 @@
 ---
 title: "Container Operations: Updates, Backups, and Maintenance"
-description: "Day-to-day management of daemonless containers. Update images, backup configs with ZFS snapshots, prune old layers, and troubleshoot common issues."
+description: "Day-to-day management of daemonless containers across Podman, AppJail, and fjord: update images, back up configs with ZFS snapshots, prune old layers, and inspect logs."
 ---
 
-# Operations
+# Updates & Maintenance
 
-Day-to-day management of your containers: updates, backups, and maintenance.
+Day-to-day management of your Daemonless containers: updating images, backing up persistent data, pruning unused layers, and reading logs.
 
 ## Updating Containers
 
-The default `ghcr.io` registry images are versioned using tags.
+Images on `ghcr.io/daemonless/*` follow the [Triple-Track Tagging System](tagging.md):
 
-- `:latest` - Builds daily from the upstream project's latest stable release.
-- `:pkg` - Builds from FreeBSD quarterly packages.
-- `:pkg-latest` - Builds from FreeBSD latest packages.
+- `:latest` — Builds daily from upstream's latest stable release.
+- `:pkg` — Builds from FreeBSD quarterly packages.
+- `:pkg-latest` — Builds from FreeBSD latest packages.
 
-### Podman CLI
+Updates are **manual by default**—nothing updates behind your back unless you schedule it or trigger it from fjord.
 
-1.  **Pull new image**:
-    ```bash
-    podman pull ghcr.io/daemonless/radarr:latest
-    ```
-2.  **Stop and remove old container**:
-    ```bash
-    podman stop radarr
-    podman rm radarr
-    ```
-3.  **Start new container**:
-    Run your original `podman run` command again. Since `/config` is a volume, your data persists.
+=== ":podman-podman: Podman"
 
-### Podman Compose
+    **Podman Compose (Recommended)**
 
-1.  **Pull new images**:
     ```bash
     podman-compose pull
-    ```
-2.  **Recreate containers**:
-    ```bash
     podman-compose up -d
     ```
-    This automatically stops the old container and creates a new one *only* if the image has changed.
 
-!!! warning "Check that it really restarted"
-    `podman-compose up -d` can exit 0 after failing to recreate a container. Check `podman ps`: the container's CREATED time should be just now.
+    `podman-compose up -d` recreates a container only when its image changed.
 
-### Automated Updates
+    !!! warning "Verify the container actually recreated"
+        `podman-compose up -d` can exit `0` after failing to recreate a container (leaving a `Created` orphan). Check `podman ps` to confirm `CREATED` is just now; if stuck, run `podman rm -f <name> && podman-compose up -d` (see [Troubleshooting](troubleshooting.md)).
 
-`podman auto-update` drives systemd units, which FreeBSD does not have. Schedule the pull and recreate instead, for example from `/etc/crontab`:
+    **Podman CLI**
 
-```
-# m  h  dom mon dow who   command
-30   4  *   *   *   root  cd /containers/stacks/radarr && /usr/local/bin/podman-compose pull && /usr/local/bin/podman-compose up -d
-```
+    ```bash
+    podman pull ghcr.io/daemonless/radarr:latest
+    podman stop radarr
+    podman rm radarr
+    # Re-run your original `podman run` command — `/config` persists.
+    ```
 
-Keep `compose.yaml` in a separate stack directory (such as `/containers/stacks/radarr` or `~/stacks/radarr`) rather than inside `/containers/radarr`, which is mounted as `/config` and recursively `chown`ed on startup.
+    **Scheduled Updates (Cron)**
 
-[fjord](https://fjord.daemonless.io) updates a stack in one click and can roll the update back.
+    `podman auto-update` depends on systemd, which FreeBSD does not have. Schedule pulls in `/etc/crontab` instead:
 
-### AppJail Director
+    ```
+    # m  h  dom mon dow who   command
+    30   4  *   *   *   root  cd /containers/stacks/radarr && /usr/local/bin/podman-compose pull && /usr/local/bin/podman-compose up -d
+    ```
 
-`appjail-director up` leaves a running jail alone unless its spec changed. To move a service to a newer image, destroy its jail and bring the project up again; `container: args:--pull` in the service's options pulls the image as it rebuilds:
+    Keep `compose.yaml` in a separate stack directory (such as `/containers/stacks/radarr`) rather than inside `/containers/radarr`, which is mounted as `/config` and `chown`ed on startup.
+
+=== ":appjail-appjail: AppJail"
+
+    `appjail-director up` leaves a running jail alone unless its spec changed. To move a service to a newer image, stop and recursively destroy the jail (`-Rf`) and bring the project back up (`container: args:--pull` pulls the latest image as it rebuilds):
+
+    ```bash
+    appjail stop -- radarr
+    appjail jail destroy -Rf radarr
+    appjail-director up
+    ```
+
+    To tear down an entire multi-service Director stack cleanly:
+
+    ```bash
+    appjail-director down --destroy
+    ```
+
+    For sidecars in a multi-service bundle (such as PostgreSQL or Redis) that do not set `--pull`, pull the image first with `buildah`:
+
+    ```bash
+    buildah pull --policy always ghcr.io/daemonless/postgres:18
+    ```
+
+    !!! warning "Shared `buildah` store & stuck mounts"
+        - Always stop a jail before destroying it, and avoid `podman rmi -f` on hosts running AppJail OCI jails (Podman and AppJail share `/var/db/containers/storage`, and force-removing an in-use layer can leave `dataset is busy` or `flags.incomplete` errors).
+        - If `destroy -Rf` fails with `Device busy` on a mounted `nullfs` volume, unmount the stuck mount (`umount -f /usr/local/appjail/jails/<name>/jail/<target>`) and retry.
+
+=== ":fjord-fjord: fjord"
+
+    fjord checks for image updates, shows what will change before applying, updates the stack in one click (via web UI or CLI), verifies the app comes back healthy, and lets you roll back if anything breaks.
+
+## Backups & Rollback
+
+All persistent state lives in the host volumes you mount (typically `/containers/<app>` mounted at `/config`, or database paths like `/var/lib/postgresql/data` for PostgreSQL). Images can always be re-pulled, so backing up those host volumes is enough.
+
+### ZFS Snapshots (Recommended)
+
+Use **one ZFS child dataset per app** (see [ZFS Storage](zfs.md#2-persistent-application-data-containers)) so snapshots and rollbacks stay isolated to a single service:
 
 ```bash
-appjail stop radarr
-appjail jail destroy -f radarr
-appjail-director up
+# Snapshot before an upgrade
+zfs snapshot zroot/containers/radarr@before-upgrade
+
+# Roll back after stopping the container (-r destroys newer snapshots on this dataset)
+zfs rollback -r zroot/containers/radarr@before-upgrade
 ```
 
-A sidecar in a bundle (a database, Redis) has no `--pull`: pull its image first with `buildah pull --policy always <image>`.
+!!! warning "Shared datasets"
+    If multiple apps live as subdirectories in one shared `zroot/containers` dataset, do **not** run `zfs rollback` on the parent—it will revert every app in it. Copy the single app back from `/containers/.zfs/snapshot/<name>/<app>/` instead.
 
-## Backups
+To roll back a bad image update, pin the previous tag or image digest (`ghcr.io/daemonless/<app>@sha256:...`) and restore your snapshot if the app migrated its database.
 
-Backing up your data is critical. Most daemonless application containers store persistent data in `/config` (databases and some appliances use their own paths, such as `/var/lib/postgresql/data` for PostgreSQL).
+### Tar Archive Backup
 
-### Backup Strategy
+Stop the container first so SQLite/database files are flushed cleanly, archive the directory, and start it again:
 
-1.  **Stop the container**: Ensure database integrity (Radarr, Sonarr, etc. use SQLite).
+=== ":podman-podman: Podman"
+
     ```bash
     podman stop radarr
-    ```
-2.  **Archive the config directory**:
-    ```bash
-    tar -czvf radarr-backup-$(date +%F).tar.gz /path/to/config/radarr
-    ```
-3.  **Restart the container**:
-    ```bash
+    tar -czvf radarr-backup-$(date +%F).tar.gz /containers/radarr
     podman start radarr
     ```
 
-### ZFS Snapshots
+=== ":appjail-appjail: AppJail"
 
-If your data is on ZFS, you can use snapshots for instant backups without long downtime.
+    ```bash
+    appjail stop radarr
+    tar -czvf radarr-backup-$(date +%F).tar.gz /containers/radarr
+    appjail start radarr
+    ```
 
-```bash
-# Snapshot
-zfs snapshot zroot/data/config@backup-$(date +%F)
+=== ":fjord-fjord: fjord"
 
-# Rollback (if needed)
-# 1. Stop container
-# 2. Rollback
-zfs rollback zroot/data/config@backup-2024-01-01
-# 3. Start container
-```
+    Stop the stack from the fjord UI (or CLI), archive `/containers/<app>` (or snapshot your ZFS dataset), then start the stack again.
 
-## Maintenance
+## Pruning Unused Images
 
-### Pruning Images
+Over time, old OCI layers accumulate on disk:
 
-Over time, old image layers can accumulate.
+=== ":podman-podman: Podman"
 
-```bash
-# Remove unused images
-podman image prune
+    ```bash
+    # Remove dangling images
+    podman image prune
 
-# Remove all unused images (including untagged)
-podman image prune -a
-```
+    # Remove all unused images (including untagged)
+    podman image prune -a
+    ```
 
-### Checking Logs
+=== ":appjail-appjail: AppJail"
 
-If a container fails to start:
+    AppJail uses `buildah` under the hood to store OCI images:
 
-```bash
-podman logs radarr
-```
+    ```bash
+    buildah images
+    buildah rmi --prune
+    ```
 
-Everything the container prints, setup and app alike, is in `podman logs`.
-On most images the app is the container's process: when it crashes, the
-container exits and the restart policy brings it back. Multi-service appliances
-restart the crashed service inside the running container instead. Either way the
-crash is in the log:
+=== ":fjord-fjord: fjord"
 
-```bash
-podman logs --tail 100 radarr
-```
+    Use **System → Storage** in the fjord web UI to inspect image disk usage and prune unused images.
 
-Apps that write their own log files keep them under `/config` (for example
-`/path/to/config/radarr/logs/`).
+## Checking Logs
+
+Everything a container prints (init setup and application output) goes to its stdout/stderr log. Apps that also write their own log files keep them under `/config` (for example `/containers/radarr/logs/`).
+
+=== ":podman-podman: Podman"
+
+    ```bash
+    podman logs radarr
+    podman logs --tail 100 -f radarr
+    ```
+
+=== ":appjail-appjail: AppJail"
+
+    ```bash
+    appjail logs list jails/radarr/container
+    appjail logs tail jails/radarr/container/$(date +%F).log -f
+    ```
+
+=== ":fjord-fjord: fjord"
+
+    Open the app or stack in the fjord web UI and select the **Logs** tab for live streaming logs.
