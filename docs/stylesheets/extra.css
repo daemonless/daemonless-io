@@ -152,11 +152,6 @@
   margin: 2px 0;
 }
 
-/* Prevent wrapping for key columns */
-.md-typeset table:not([class]) td:last-child {
-  white-space: nowrap;
-}
-
 .md-typeset table:not([class]) tr:hover td {
   background-color: var(--dl-card-bg);
 }
@@ -3590,4 +3585,46 @@ details.deploy-customizer.is-modified > summary::before {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
   gap: 1rem;
+}
+
+/* ── Runtime Comparison Table ────────────────────────────────────────────── */
+.runtime-comparison-wrap {
+  overflow-x: auto;
+  margin-bottom: 1.5rem;
+}
+
+.md-typeset .runtime-comparison-wrap table:not([class]) {
+  width: 100%;
+  min-width: 660px;
+  table-layout: fixed;
+  margin-bottom: 0;
+}
+
+.md-typeset .runtime-comparison-wrap table:not([class]) th {
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.md-typeset .runtime-comparison-wrap table:not([class]) th:first-child {
+  width: 18%;
+}
+
+.md-typeset .runtime-comparison-wrap table:not([class]) th:not(:first-child) {
+  width: 27.33%;
+}
+
+.md-typeset .runtime-comparison-wrap table:not([class]) td,
+.md-typeset .runtime-comparison-wrap table:not([class]) td:first-child {
+  vertical-align: top;
+  white-space: normal !important;
+  overflow-wrap: break-word;
+}
+
+.md-typeset .runtime-comparison-wrap table:not([class]) td:last-child {
+  white-space: normal !important;
+}
+
+.md-typeset .runtime-comparison-wrap table:not([class]) td code {
+  white-space: normal;
+  word-break: break-word;
 }

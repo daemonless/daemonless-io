@@ -601,7 +601,7 @@ pkg install ocijail
 podman run --annotation 'org.freebsd.jail.allow.mlock=true' ...
 ```
 
-See [ocijail Native Support](ocijail-patch.md) for details.
+See [Jail Permissions (`allow.*`)](jail-permissions.md) for details.
 
 ### Permission Denied
 
