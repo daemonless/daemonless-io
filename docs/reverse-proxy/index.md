@@ -42,12 +42,11 @@ hide:
   <p class="rp-hero-tagline">Type <code>radarr.home.lan</code> or <code>radarr.example.com</code> and get a trusted padlock instead of a browser warning. Set it up step by step in a browser, with no config files to write. <a href="https://caddyserver.com">Caddy</a> underneath, managed for you.</p>
 
   <div class="rp-hero-buttons">
-    <a href="#install" class="md-button md-button--primary">Install</a>
+    <a href="../images/reverse-proxy/" class="md-button md-button--primary">Install</a>
     <a href="demo/" target="_blank" rel="noopener" class="md-button">Try Live Demo</a>
     <a href="setup/" class="md-button">Setup guide</a>
     <a href="#walkthrough" class="md-button">Watch walkthrough</a>
     <a href="#tour" class="md-button">Explore the interface</a>
-    <a href="../images/reverse-proxy/" class="md-button">Compose and image spec</a>
     <a href="https://github.com/daemonless/reverse-proxy-src" class="md-button">GitHub</a>
   </div>
 
@@ -464,81 +463,13 @@ services:
   <div class="rp-section-head">
     <span class="rp-eyebrow">FreeBSD (amd64 · arm64) · Linux (amd64 · arm64)</span>
     <h2>Install</h2>
-    <p>Deploy with fjord, Podman Compose, or Podman CLI, then open <code>https://&lt;this machine&gt;:8443</code> in your browser to walk through setup.</p>
+    <p>Ready-to-run deployment configs for <strong>Podman</strong>, <strong>AppJail</strong>, and <strong>fjord</strong>—including the interactive path customizer and container-label socket toggle—live on the catalog image page.</p>
+    <div class="rp-hero-buttons" style="margin: 1.25rem 0 0;">
+      <a href="../images/reverse-proxy/" class="md-button md-button--primary">Deploy Reverse Proxy</a>
+      <a href="setup/" class="md-button">Host &amp; first-run setup</a>
+    </div>
   </div>
 </div>
-
-=== "fjord (FreeBSD and Linux)"
-
-    Open **fjord**, find **Reverse Proxy** in the App Store, and click **Install**.
-
-    fjord connects to the proxy automatically, opens first-run setup already verified, and offers one-click HTTPS names for every stack on your host.
-
-    [:octicons-arrow-right-24: Get fjord for FreeBSD and Linux](https://fjord.daemonless.io)
-
-=== "Podman Compose"
-
-    ```yaml { linenums="0" }
-    services:
-      reverse-proxy:
-        image: ghcr.io/daemonless/reverse-proxy:latest
-        container_name: reverse-proxy
-        # "always", not "unless-stopped": FreeBSD's podman rc.d only auto-starts
-        # containers with restart-policy=always at boot (needs podman_enable=YES).
-        restart: always
-        # SELinux (Fedora, RHEL): lets the proxy use its folders and podman's
-        # socket. Ignored where there is no SELinux.
-        security_opt:
-          - label=disable
-
-        environment:
-          - PUID=1000
-          - PGID=1000
-          - TZ=UTC
-          # - RP_ADMIN_URL=https://192.168.1.5:8443
-          # Set by an app that installs the proxy (fjord); empty otherwise.
-          - RP_PAIRING_KEY=
-          - RP_PAIRING_NAME=fjord
-          - RP_PAIRING_ID=
-          - RP_SETUP_TOKEN=
-          - RP_PAIRING_URL=
-
-        volumes:
-          - /path/to/containers/reverse-proxy:/config
-          - /path/to/containers/reverse-proxy/data:/data
-          # Names from container labels: point RP_PODMAN_DIR at the host's
-          # /var/run/podman (the directory). Empty directory: off.
-          - ${RP_PODMAN_DIR:-/path/to/containers/reverse-proxy/podman}:/var/run/podman:ro
-
-        ports:
-          - 80:80
-          - 443:443
-          - 8443:8443
-    ```
-
-    Start it with `podman-compose up -d`, then read the one-time setup link from `podman logs reverse-proxy`. For path customization and the container-label socket toggle, open the [Reverse Proxy image page](../images/reverse-proxy.md).
-
-=== "Podman CLI"
-
-    ```sh { linenums="0" }
-    podman run -d --name reverse-proxy \
-      --restart=always \
-      --security-opt label=disable \
-      -p 80:80 -p 443:443 -p 8443:8443 \
-      -e PUID=1000 -e PGID=1000 -e TZ=UTC \
-      -v /path/to/containers/reverse-proxy:/config \
-      -v /path/to/containers/reverse-proxy/data:/data \
-      ghcr.io/daemonless/reverse-proxy:latest
-
-    podman logs reverse-proxy
-    ```
-
-    Manage hosts later from the command line without an API key:
-
-    ```sh { linenums="0" }
-    podman exec reverse-proxy reverse-proxy hosts
-    podman exec reverse-proxy reverse-proxy hosts add radarr 192.168.1.20:7878
-    ```
 
 <div class="rp-section">
   <div class="rp-section-head">

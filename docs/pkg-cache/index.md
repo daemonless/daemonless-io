@@ -31,11 +31,10 @@ hide:
 <p class="rp-hero-tagline" markdown>Caching proxy appliance for **FreeBSD `pkg`** (including `pkg audit` VuXML) and **Linux `apt`, `dnf`, `apk`, and `pacman`**. No `nginx.conf` to write, a live stats page with copy-paste client commands on port `80`, and package signature verification kept on every client.</p>
 
 <div class="rp-hero-buttons" markdown>
-  [Install](#install){ .md-button .md-button--primary }
+  [Install](../images/pkg-cache.md){ .md-button .md-button--primary }
   <a href="demo/" target="_blank" rel="noopener" class="md-button">Try Live Demo</a>
   [Setup and ZFS guide](setup.md){ .md-button }
   [Client commands](#clients){ .md-button }
-  [Image spec](../images/pkg-cache.md){ .md-button }
   [:fontawesome-brands-github: GitHub](https://github.com/daemonless/pkg-cache){ .md-button }
 </div>
 
@@ -185,7 +184,7 @@ Built on Linux (Alpine) with `nginx` and `s6`, running the same startup config r
 <div class="rp-section-head" markdown>
   <span class="rp-eyebrow">Repositories</span>
   <h2>One cache for FreeBSD and Linux</h2>
-  <p>FreeBSD <code>pkg</code> and <code>pkg audit</code> are active by default. Set one environment variable per family to cache Linux packages alongside FreeBSD.</p>
+  <p>FreeBSD <code>pkg</code>, <code>pkg audit</code>, and all four Linux package families are <strong>enabled by default</strong>. Disable any family you don't need with <code>PKG_CACHE_*=false</code>.</p>
 </div>
 
 <div class="pc-distro-grid" markdown>
@@ -207,10 +206,10 @@ Caches `quarterly` and `latest` binary packages across FreeBSD releases and ABIs
 <div class="pc-distro-card" markdown>
 <div class="pc-distro-card__head" markdown>
 <h3 markdown>:simple-debian: Debian and Ubuntu</h3>
-<span class="pc-distro-toggle">PKG_CACHE_APT=true</span>
+<span class="pc-distro-toggle pc-distro-toggle--on">On by default</span>
 </div>
 
-Proxies `apt` repositories including security channels and `ubuntu-ports` (`arm64`), keeping `.deb` pools and `by-hash` indexes for a year while refreshing `dists/` every minute.
+Proxies `apt` repositories including security channels and `ubuntu-ports` (`arm64`), keeping `.deb` pools and `by-hash` indexes for a year while refreshing `dists/` every minute. Set `PKG_CACHE_APT=false` to disable.
 
 <div class="pc-route-list">
   <span class="pc-route-pill">/debian/</span>
@@ -224,10 +223,10 @@ Proxies `apt` repositories including security channels and `ubuntu-ports` (`arm6
 <div class="pc-distro-card" markdown>
 <div class="pc-distro-card__head" markdown>
 <h3 markdown>:simple-fedora: Fedora and EPEL</h3>
-<span class="pc-distro-toggle">PKG_CACHE_DNF=true</span>
+<span class="pc-distro-toggle pc-distro-toggle--on">On by default</span>
 </div>
 
-Proxies `dnf` RPM packages and checksummed `repodata/` for 365 days while revalidating `repomd.xml` every minute.
+Proxies `dnf` RPM packages and checksummed `repodata/` for 365 days while revalidating `repomd.xml` every minute. Set `PKG_CACHE_DNF=false` to disable.
 
 <div class="pc-route-list">
   <span class="pc-route-pill">/fedora/</span>
@@ -238,10 +237,10 @@ Proxies `dnf` RPM packages and checksummed `repodata/` for 365 days while revali
 <div class="pc-distro-card" markdown>
 <div class="pc-distro-card__head" markdown>
 <h3 markdown>:simple-alpinelinux: Alpine Linux</h3>
-<span class="pc-distro-toggle">PKG_CACHE_APK=true</span>
+<span class="pc-distro-toggle pc-distro-toggle--on">On by default</span>
 </div>
 
-Proxies Alpine `apk` repositories, caching versioned `.apk` packages for 365 days and refreshing `APKINDEX.tar.gz` every minute.
+Proxies Alpine `apk` repositories, caching versioned `.apk` packages for 365 days and refreshing `APKINDEX.tar.gz` every minute. Set `PKG_CACHE_APK=false` to disable.
 
 <div class="pc-route-list">
   <span class="pc-route-pill">/alpine/</span>
@@ -251,10 +250,10 @@ Proxies Alpine `apk` repositories, caching versioned `.apk` packages for 365 day
 <div class="pc-distro-card" markdown>
 <div class="pc-distro-card__head" markdown>
 <h3 markdown>:simple-archlinux: Arch Linux</h3>
-<span class="pc-distro-toggle">PKG_CACHE_PACMAN=true</span>
+<span class="pc-distro-toggle pc-distro-toggle--on">On by default</span>
 </div>
 
-Serves as `pacman`'s local mirror, caching `.pkg.tar.*` archives and `.sig` files for 365 days while refreshing `.db` and `.files` every minute.
+Serves as `pacman`'s local mirror, caching `.pkg.tar.*` archives and `.sig` files for 365 days while refreshing `.db` and `.files` every minute. Set `PKG_CACHE_PACMAN=false` to disable.
 
 <div class="pc-route-list">
   <span class="pc-route-pill">/archlinux/</span>
@@ -310,11 +309,23 @@ Signature checking stays on every client. FreeBSD `pkg` fingerprints, Debian and
 </div>
 </div>
 
+<div class="rp-section rp-section--tight" id="install">
+<div class="rp-section-head">
+  <span class="rp-eyebrow">Install</span>
+  <h2>Deploy on FreeBSD or Linux</h2>
+  <p>Ready-to-run deployment configs for <strong>Podman</strong>, <strong>AppJail</strong>, <strong>fjord</strong>, and <strong>Bastille</strong>—including the interactive path customizer and environment options—live on the catalog image page.</p>
+  <div class="rp-hero-buttons" style="margin: 1.25rem 0 0;">
+    <a href="../images/pkg-cache/" class="md-button md-button--primary">Deploy Package Cache</a>
+    <a href="setup/" class="md-button">Host setup &amp; sizing</a>
+  </div>
+</div>
+</div>
+
 <div class="rp-section rp-section--tight" id="clients" markdown>
 <div class="rp-section-head" markdown>
   <span class="rp-eyebrow">Client setup</span>
   <h2>Point hosts, jails, and builds at the cache</h2>
-  <p>Open <code>http://&lt;cache-host&gt;/</code> in a browser for commands filled in with your cache's address, or copy them below. See <a href="clients/">Client setup</a> for full details.</p>
+  <p>Open <code>http://&lt;cache-ip&gt;/</code> in a browser for copy-paste commands pre-filled with your cache's address, or use the snippets below (replace <code>pkg-cache.home.lan</code> with your cache's IP if you don't use local DNS or Reverse Proxy). See <a href="clients/">Client setup</a> for full details.</p>
 </div>
 </div>
 
@@ -396,65 +407,6 @@ Signature checking stays on every client. FreeBSD `pkg` fingerprints, Debian and
     echo 'Server = http://pkg-cache.home.lan/archlinux/$repo/os/$arch' > /etc/pacman.d/mirrorlist
     pacman -Syu
     ```
-
-<div class="rp-section rp-section--tight" id="install" markdown>
-<div class="rp-section-head" markdown>
-  <span class="rp-eyebrow">Install</span>
-  <h2>Deploy on FreeBSD or Linux</h2>
-  <p>Mount persistent <code>/config</code> and <code>/cache</code> directories, publish port <code>80</code>, and open <code>http://&lt;cache-host&gt;/</code>.</p>
-</div>
-</div>
-
-=== ":material-sail-boat: fjord"
-
-    1. Open **[fjord](https://fjord.daemonless.io)** on your FreeBSD or Linux host.
-    2. Find **Daemonless pkg cache** in the catalog and click **Install**.
-    3. Adjust any Linux repository switches (`PKG_CACHE_APT`, `PKG_CACHE_DNF`, `PKG_CACHE_APK`, `PKG_CACHE_PACMAN` — all enabled by default) in Settings if you want to restrict families, then open `http://<host-ip>/`.
-
-=== ":podman-podman: Podman Compose"
-
-    ```yaml { linenums="0" }
-    services:
-      pkg-cache:
-        image: ghcr.io/daemonless/pkg-cache:latest
-        container_name: pkg-cache
-        restart: always
-
-        environment:
-          - TZ=UTC
-          - PKG_UPSTREAM=pkg.FreeBSD.org
-          - PKG_CACHE_SIZE=50g
-          - SKIP_CHOWN=true
-          - PKG_LOG_MAX_SIZE=50m
-          - PKG_CACHE_APT=${PKG_CACHE_APT:-true}
-          - PKG_CACHE_DNF=${PKG_CACHE_DNF:-true}
-          - PKG_CACHE_APK=${PKG_CACHE_APK:-true}
-          - PKG_CACHE_PACMAN=${PKG_CACHE_PACMAN:-true}
-
-        volumes:
-          - /containers/pkg-cache:/config
-          - /containers/pkg-cache/cache:/cache
-
-        ports:
-          - 80:80
-    ```
-
-    Start it with `podman-compose up -d`, then open `http://<server>:80`. For FreeBSD `pf` port forwarding, boot auto-start (`restart: always`), interactive path placeholders, and **AppJail Director** or **Bastille** bundles, see the [Host setup guide](setup.md) and the [Daemonless pkg cache image page](../images/pkg-cache.md).
-
-=== ":material-console: Podman CLI"
-
-    ```sh { linenums="0" }
-    podman run -d --name pkg-cache \
-      --restart always \
-      -p 80:80 \
-      -e PKG_UPSTREAM=pkg.FreeBSD.org \
-      -e PKG_CACHE_SIZE=50g \
-      -v /containers/pkg-cache:/config \
-      -v /containers/pkg-cache/cache:/cache \
-      ghcr.io/daemonless/pkg-cache:latest
-    ```
-
-    See the [Daemonless pkg cache image page](../images/pkg-cache.md) for **AppJail Director** and **Bastille** deployment files.
 
 <div class="rp-section" id="docs" markdown>
 <div class="rp-section-head" markdown>
