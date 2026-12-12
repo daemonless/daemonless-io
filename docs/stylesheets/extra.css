@@ -1377,6 +1377,10 @@ h1 .app-icon {
   margin: 1.75rem 0 2.5rem;
 }
 
+.rp-hero-buttons > p {
+  display: contents;
+}
+
 .md-typeset .rp-hero-buttons .md-button {
   border-radius: 999px;
   padding: 0.7rem 1.65rem;
