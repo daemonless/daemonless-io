@@ -68,25 +68,22 @@ nav = [
   { "Documentation" = [
     { "Getting Started" = [
       { "Quick Start" = "guides/quick-start.md" },
-      { "Permissions (PUID/PGID)" = "guides/permissions.md" },
-      { "Jail Permissions (allow.*)" = "guides/ocijail-patch.md" },
-    ] },
-    { "Operations" = [
       { "Networking & VLANs" = "guides/networking.md" },
       { "ZFS Storage" = "guides/zfs.md" },
+      { "Permissions (PUID/PGID)" = "guides/permissions.md" },
+      { "Jail Permissions (allow.*)" = "guides/jail-permissions.md" },
+    ] },
+    { "Operations" = [
+      { "Updates & Maintenance" = "guides/operations.md" },
       { "Hardware Transcoding" = "guides/hardware-transcoding.md" },
       { "Image Tagging" = "guides/tagging.md" },
-      { "Updates & Maintenance" = "guides/operations.md" },
     ] },
     { "Architecture & Security" = [
       { "Image Architecture" = "architecture.md" },
       { "SBOMs & Provenance" = "sbom.md" },
       { "Philosophy" = "philosophy.md" },
     ] },
-    { "Troubleshooting" = [
-      { "FreeBSD Container Troubleshooting" = "guides/troubleshooting.md" },
-      { "Stalwart & ClamAV Integration" = "guides/stalwart-clamav.md" },
-    ] },
+    { "Troubleshooting" = "guides/troubleshooting.md" },
     { "Community" = "community.md" },
   ] },
   { "Porting & dbuild" = [
@@ -196,6 +193,8 @@ assets_include = [
 
 [project.plugins.redirects.redirect_maps]
 "fjord/index.md" = "https://fjord.daemonless.io/"
+"guides/ocijail-patch.md" = "guides/jail-permissions.md"
+"guides/stalwart-clamav.md" = "images/stalwart.md"
 {%- if "overseerr" not in (generated_names | default([])) %}
 "images/overseerr.md" = "images/seerr.md"
 {%- endif %}
@@ -209,7 +208,7 @@ markdown_description = "FreeBSD-native OCI containers, multi-service stacks, and
 
 [project.plugins.llmstxt.sections]
 "Overview" = ["index.md", "status.md", "community.md"]
-"Getting Started & Operations" = ["guides/quick-start.md", "guides/permissions.md", "guides/zfs.md", "guides/networking.md", "guides/hardware-transcoding.md", "guides/ocijail-patch.md", "guides/tagging.md", "guides/operations.md", "guides/troubleshooting.md", "guides/stalwart-clamav.md"]
+"Getting Started & Operations" = ["guides/quick-start.md", "guides/networking.md", "guides/zfs.md", "guides/permissions.md", "guides/jail-permissions.md", "guides/operations.md", "guides/hardware-transcoding.md", "guides/tagging.md", "guides/troubleshooting.md"]
 "Appliances & Architecture" = ["guides/appliances.md", "reverse-proxy/*.md", "pkg-cache/*.md", "architecture.md", "sbom.md", "philosophy.md"]
 "Porting & dbuild" = ["guides/contributing-quickstart.md", "guides/service-anatomy.md", "guides/development.md", "guides/pkg-slim.md", "guides/stack-choices.md", "guides/oci-compliance.md", "guides/ai-assisted-porting.md", "guides/llm-policy.md", "guides/dbuild/*.md"]
 "Image Catalog" = ["images/*.md"]

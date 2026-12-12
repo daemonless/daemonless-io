@@ -1,503 +1,381 @@
 ---
 title: "Quick Start Guide: Deploy FreeBSD Containers in 5 Minutes"
-description: "Get started with Podman on FreeBSD. This guide walks you through host configuration, pf firewall setup, and deploying your first daemonless container in minutes."
+description: "Get started with Daemonless OCI containers on FreeBSD using Podman, AppJail, fjord, or Bastille. Compare runtimes, configure your host, and deploy your first container."
 ---
 
 # Quick Start
 
-Daemonless images are standard OCI images—the same format used by Docker and Podman. Because they follow open standards, **you can run them with any OCI-compatible tool on FreeBSD.**
+Daemonless images are standard OCI images—the same format used by Docker and Podman. Because they follow open standards, **you can run them with any OCI-compatible runtime on FreeBSD**, and switch runtimes later without changing images or data layouts.
+
+!!! tip "Linked Runtime Tabs"
+    Pick **Podman**, **AppJail**, or **fjord** once below—every guide and catalog image page on this site remembers your selection automatically. (**Bastille** appears here and on catalog image pages as an experimental option.)
 
 ## Choose Your Path
 
-*   **Turnkey (Recommended): [fjord](https://fjord.daemonless.io)** (`pkg install sysutils/fjord`) — checks and configures the host (`pf`, CNI networking, storage), installs apps and multi-service stacks from the catalog, and handles updates and rollbacks via web UI or CLI.
-*   **Manual CLI:** Follow the [**Podman**](#podman) or [**AppJail**](#appjail) sections below if you prefer configuring the host and managing containers by hand.
+!!! tip "Want a Turnkey Web UI? Start with [fjord](https://fjord.daemonless.io)"
+    **fjord** (`pkg install sysutils/fjord`) is not a separate container runtime—it is a web UI and CLI manager that runs on top of **Podman** or **AppJail**. It checks and configures your FreeBSD host (`pf`, networking, ZFS storage), installs apps and multi-service stacks from the App Store, assigns containers their own LAN IP on your bridge, and handles one-click updates with pre-flight diffs and ZFS rollbacks.
 
-**[Sylve](https://sylve.io)** (Bhyve VMs, Jails, and ZFS management platform) and **[FreeCORE](https://freecore.org)** (FreeBSD + OpenZFS NAS appliance) also support running Daemonless OCI containers natively.
+    Prefer managing containers by hand from the CLI? Pick a runtime below (**Podman** or **AppJail**). **[Sylve](https://sylve.io)** and **[FreeCORE](https://freecore.org)** also support running Daemonless OCI containers natively.
 
-### Manual CLI: Podman vs AppJail
+### Runtime Comparison: Podman vs AppJail vs Bastille
 
-| Feature | **Podman** | **AppJail** |
-| :--- | :--- | :--- |
-| **The Experience** | **Familiar.** Feels like Docker on Linux. | **Native.** Built for the FreeBSD way. |
-| **Best For** | Quick migrations and `compose.yaml` fans. | Production stability and deep system control. |
-| **Primary Tool** | `podman` / `podman-compose` | `appjail` / `appjail-director` |
-| **Config Format** | Standard `compose.yaml` | `Director YAML` + `Makejail` |
-| **Networking** | CNI-based (Bridge, Host) | Native VNET, IP aliases, and virtual nets. |
-| **Privileges** | Root on host (delegatable via doas) | Root on host (delegatable via doas) |
+<div class="runtime-comparison-wrap" markdown>
 
-*   [**Choose Podman**](#podman) if you want to reuse existing Docker knowledge and Compose files. It is the path of least resistance for users coming from Linux.
-*   [**Choose AppJail**](#appjail) if you want a powerhouse FreeBSD-native orchestrator. It offers deeper integration with FreeBSD features and supports unprivileged management.
+| Feature | :podman-podman: **Podman** | :appjail-appjail: **AppJail** | :bastille-bastille: **Bastille** |
+| :--- | :--- | :--- | :--- |
+| **Daemonless Status** | **Supported** (CI-tested on every image) | **Supported** (CI-tested on every image) | **Experimental** (generated docs, not CI-tested) |
+| **The Experience** | **Familiar.** Feels like Docker on Linux. | **Native.** FreeBSD jail orchestrator with OCI support. | **Familiar** to existing Bastille jail users. |
+| **Primary Tool** | `podman` / `podman-compose` | `appjail` / `appjail-director` | `bastille` / `bastille up` (requires `buildah`) |
+| **Configuration** | One `compose.yaml` per app or stack (+ optional `.env`). | `appjail-director.yml` + `Makejail` per app (generated per image). | Single `compose.yaml` (`bastille up`) or `bastille create` CLI. |
+| **Networking** | CNI bridge (default), host mode, or VNET (`cni-epair`). | Native VNET, bridge, IP aliases, and Virtual Networks. | Shared host network (`inherit`) or VNET for OCI jails. |
+| **Firewall (`pf`) Required?** | Only for NAT bridge with `-p`; not needed for host or `cni-epair` bridge. | Optional — only for Virtual Networks / NAT, not bridge-only or aliases. | Optional — not needed for `inherit` or bridge-attached VNET jails. |
+| **Upgrades** | Manual (`pull` + recreate) or cron; one-click via [fjord](https://fjord.daemonless.io). | Manual (`stop`, `destroy -Rf`, `director up`); one-click via [fjord](https://fjord.daemonless.io). | Manual (pull updated image and recreate jail). |
+| **Backups & Rollback** | Per-app ZFS dataset snapshots (`zroot/containers/<app>`). | Per-app ZFS dataset snapshots (`zroot/containers/<app>`). | Per-app ZFS dataset snapshots. |
+| **Privileges** | Root on host (delegatable via `doas`) | Root on host (delegatable via `doas`) | Root on host (delegatable via `doas`) |
 
-Both are first-class citizens in the Daemonless ecosystem. Pick whichever fits your workflow — or use both. Any other OCI-compatible tool with FreeBSD support should work as well.
+</div>
 
-!!! info "Coexistence: Using Both Together"
-    It is perfectly safe to follow both guides on the same host. They manage separate configurations and storage, and their naming conventions do not overlap.
+!!! info "Coexistence: Podman & AppJail Together"
+    Podman and AppJail manage separate configurations and storage, and their naming conventions do not overlap. It is completely safe to run both on the same FreeBSD host.
 
-## Podman
+## Before You Start (All Runtimes)
 
-### Prerequisites
+??? note "Coming from Linux / Docker?"
+    A few FreeBSD differences worth knowing up front:
 
-!!! failure "Root Privileges Required"
-    **Podman on FreeBSD currently requires root.** Rootless mode is not yet supported. All commands in this guide must be run as root (or via `sudo`/`doas`).
+    - **Root or `doas` on the host:** Rootless jails are not available yet; manage containers as `root` or via `doas` (fresh FreeBSD installs do not ship `sudo`).
+    - **Config locations:** Base OS configs live in `/etc/` (`rc.conf`, `pf.conf`); third-party package configs live in `/usr/local/etc/` (`containers/`, `appjail/`).
+    - **No auto-NAT or `systemd`:** FreeBSD uses `pf` for NAT port forwarding (`-p`), `fdescfs` for `/dev/fd`, and `rc.d` (`sysrc`) instead of `systemd`.
+    - **Fresh VM DHCP trap:** If `/etc/rc.conf` contains `ifconfig_DEFAULT="DHCP"`, replace it with your real NIC name first—otherwise `devd` launches `dhclient` on container interfaces. See [Troubleshooting](troubleshooting.md#ifconfig_defaultdhcp-steals-lan-leases-on-container-start).
 
-!!! note "Security Model: Host Root ≠ Container Root"
-    If you're coming from Docker, "requires root on the host" might set off alarm bells — on Linux, that can genuinely mean weaker isolation. On FreeBSD it doesn't, because host privilege and workload privilege are two separate axes:
+??? note "Security Model: Host Root ≠ Container Root"
+    Managing FreeBSD jails requires root on the host (or `doas`), because rootless jail creation is still an upstream FreeBSD work in progress. On FreeBSD, host privilege and workload privilege are two separate axes:
 
-    1. **Host privilege is an admin requirement, not a workload property.** Podman/AppJail need root on the *host* to create and manage jails, the same way `jail(8)` itself always has and the same way Docker's own daemon runs as root on Linux. Rootless jail management is an active area of upstream FreeBSD development; until it lands, jail creation needs root — that says nothing about what runs *inside* the jail.
-    2. **daemonless images drop privileges immediately.** The image's `/init` starts as root only long enough to do required setup (fixing `/config` ownership, etc.), then `exec`s the application via `dsu bsd` — dropping to an unprivileged user (**UID:GID 1000:1000** by default, remappable via `PUID`/`PGID`) *before* Jellyfin, Immich, Navidrome, and most other apps start. The application itself does not run as root inside the container.
+    1. **Host privilege is an admin requirement, not a workload property.** Creating jails requires root, the same way `jail(8)` has always worked.
+    2. **Daemonless images drop privileges immediately.** `/init` starts as root only long enough to fix `/config` ownership, then `exec`s the app via `dsu bsd` as an unprivileged user (**UID:GID 1000:1000** by default, remappable via `PUID`/`PGID`).
+    3. **Real FreeBSD jail boundary.** The isolation boundary is a native FreeBSD kernel jail, not a namespace approximation.
 
-    On top of that, the container boundary is a real FreeBSD **jail** — the same kernel-level isolation primitive Bastille and hand-rolled `jail.conf` setups have used for two decades, not a namespace approximation of one. Needing root to manage jails on the host is unrelated to how privileged the workload is once it's running inside one — and daemonless images are unprivileged on that second axis by default.
+??? tip "Persistent Data Convention (`/containers`)"
+    Daemonless examples use `/containers/<app>` for persistent application data (configs, databases, state), mounted into `/config` inside the container. **`/containers` is just a convention**—place persistent data anywhere on your host (ideally one ZFS child dataset per app—see [ZFS Storage](zfs.md)) and adjust the host side of the mount to match.
 
-Install Podman, Compose, and container DNS:
+    Never store personal configs or Compose files inside a runtime's internal engine storage (`/var/db/containers` for Podman or `/usr/local/appjail` for AppJail).
 
-```bash
-pkg install podman-suite sysutils/podman-compose cni-dnsname
-```
+## Host Setup & First Container
 
-!!! info "ocijail 0.6.0 or newer"
-    .NET applications (Radarr, Sonarr) and PostgreSQL need jail parameters that `ocijail` sets from OCI annotations. Check the installed version with `pkg query %v ocijail` (`ocijail --version` lags: 0.6.1 prints 0.6.0).
+=== ":podman-podman: Podman"
 
-### Host Configuration
+    !!! warning "Configure ZFS Before Running Your First Container"
+        If your host uses ZFS, set up Podman's ZFS storage driver in [ZFS Storage](zfs.md) **before** running `podman run`. Once Podman initializes `/var/db/containers/storage` with `vfs`, switching to ZFS requires `podman system reset`.
 
-#### 1. Enable Networking
-Configure the kernel to allow packet filtering for local traffic and ensure `fdescfs` is mounted.
+    ### 1. Install Packages
 
-```bash
-# Load pf now, and from the loader on every boot
-kldload pf
-echo 'pf_load="YES"' >> /boot/loader.conf
+    ```bash
+    pkg install podman-suite sysutils/podman-compose cni-dnsname
+    ```
 
-# Enable pf filtering for jails
-sysctl net.pf.filter_local=1
-echo 'net.pf.filter_local=1' >> /etc/sysctl.conf
+    !!! info "ocijail 0.6.0 or newer"
+        .NET applications (Radarr, Sonarr) and PostgreSQL need jail parameters that `ocijail` sets from OCI annotations. Check the installed version with `pkg query %v ocijail` (`ocijail --version` lags: 0.6.1 prints 0.6.0).
 
-# Mount fdescfs
-mount -t fdescfs fdesc /dev/fd
-echo 'fdesc /dev/fd fdescfs rw 0 0' >> /etc/fstab
-```
+    ??? note "Optional: Delegate Podman with `doas`"
+        Install `doas` (`pkg install doas`) and allow your user or group to run `podman` and `podman-compose` in `/usr/local/etc/doas.conf`:
 
-!!! warning "Load pf from the loader, not `kld_list`"
-    pf only reads `net.pf.filter_local` when it is enabled (needed for local jail traffic filtering). At boot, `/etc/sysctl.conf` is applied before `kld_list` modules are loaded, so the setting fails silently and pf comes up without it. Loading pf from `/boot/loader.conf` makes the sysctl exist when `sysctl.conf` is read. Note also that `pf` `rdr` rules in `cni-rdr/*` do not hairpin host loopback (`localhost`) connections even with `net.pf.filter_local=1`.
+        ```
+        permit nopass keepenv :wheel as root cmd podman
+        permit nopass keepenv :wheel as root cmd podman-compose
+        ```
 
-#### 2. Configure Firewall (`pf.conf`)
-Add the following to `/etc/pf.conf`. Replace `em0` if your external interface is different.
+    ### 2. Mount `fdescfs` & Enable Podman
 
-```
-# Primary network interface
-ext_if=em0
+    ```bash
+    mount -t fdescfs fdesc /dev/fd
+    echo 'fdesc /dev/fd fdescfs rw 0 0' >> /etc/fstab
 
-# Podman container networking
-rdr-anchor "cni-rdr/*"
-nat-anchor "cni-rdr/*"
-table <cni-nat>
-nat on $ext_if inet from <cni-nat> to any -> ($ext_if)
-nat on $ext_if inet from 10.88.0.0/16 to any -> ($ext_if)
-```
+    sysrc podman_enable=YES
+    service podman start
+    ```
 
-Enable pf and load the rules (`restart` ensures `pf` picks up `net.pf.filter_local=1` if it was already running):
-```bash
-sysrc pf_enable=YES
-service pf restart
-```
+    ### 3. Configure `pf` (Default NAT Bridge Mode Only)
 
-#### 3. Start Podman
+    `pf` is only required for Podman's default CNI bridge mode with port forwarding (`-p`). If you plan to use `--network=host` or direct LAN bridges (`cni-epair`), you can skip this step and see [Networking & VLANs](networking.md).
 
-```bash
-sysrc podman_enable=YES
-service podman start
-```
+    Find your external interface name first:
 
-### Container Storage & Volume Paths
+    ```bash
+    route -n get default | awk '/interface:/{print $2}'
+    ```
 
-In Daemonless documentation and Compose examples, `/containers` is used as a clean convention for persistent application data (e.g., `/containers/tautulli` or `/containers/caddy`).
+    Load `pf` from `/boot/loader.conf` (not `kld_list`, so `net.pf.filter_local=1` applies at boot) and add CNI anchors to `/etc/pf.conf` (replace `em0` with your interface):
 
-!!! tip "Placing Container Data Anywhere on FreeBSD"
-    **`/containers` is not a mandatory or fixed path—it can be anywhere on your system that you prefer.**
+    ```bash
+    kldload pf
+    echo 'pf_load="YES"' >> /boot/loader.conf
+    sysctl net.pf.filter_local=1
+    echo 'net.pf.filter_local=1' >> /etc/sysctl.conf
+    ```
 
-    Whether you choose `/containers`, `/usr/local/etc/containers`, `/data/containers`, or a dedicated ZFS dataset, you can place your application configs wherever it fits your storage layout. Simply adjust the host side of the volume mount to match.
+    ```
+    ext_if="em0"
 
-!!! warning "Do Not Store Application Data in `/var/db/containers`"
-    **Keep persistent application data separate from Podman's internal engine storage.**
+    # Podman container networking
+    rdr-anchor "cni-rdr/*"
+    nat-anchor "cni-rdr/*"
+    table <cni-nat>
+    nat on $ext_if inet from <cni-nat> to any -> ($ext_if)
+    nat on $ext_if inet from 10.88.0.0/16 to any -> ($ext_if)
+    ```
 
-    `/var/db/containers` (or `/var/db/containers/storage`) is where Podman manages downloaded container images, layers, and jail root filesystems. Storing your own configurations or databases inside `/var/db/containers` risks data loss during image pruning or `podman system reset`.
+    ```bash
+    sysrc pf_enable=YES
+    service pf restart
+    ```
 
-!!! info "Volume Mount Syntax (`HOST:CONTAINER`)"
-    When mounting volumes with `-v` or in `compose.yaml`:
+    ### 4. Run Your First Container
+
+    Create the host config directory first (FreeBSD Podman does not auto-create bind-mount paths) and start **Tautulli** with `--restart always` so `/usr/local/etc/rc.d/podman` starts it on reboot (`unless-stopped` is ignored on FreeBSD):
+
+    ```bash
+    mkdir -p /containers/tautulli
+    podman run -d --name tautulli \
+      --restart always \
+      -p 8181:8181 \
+      -e PUID=1000 -e PGID=1000 \
+      -v /containers/tautulli:/config \
+      ghcr.io/daemonless/tautulli:latest
+    ```
+
+    Or with **`compose.yaml`** (`podman-compose up -d`):
+
     ```yaml
-    volumes:
-      - /containers/tautulli:/config
+    services:
+      tautulli:
+        image: ghcr.io/daemonless/tautulli:latest
+        container_name: tautulli
+        restart: always
+        environment:
+          - PUID=1000
+          - PGID=1000
+        volumes:
+          - /containers/tautulli:/config
+        ports:
+          - 8181:8181
     ```
-    * **Left side (`/containers/tautulli`):** The path on your FreeBSD host filesystem.
-    * **Right side (`/config`):** Where the application inside the container expects to read and write its data.
 
-### Run Your First Container
+    Check status and logs:
 
-We'll start with **Tautulli**, a lightweight Python app that doesn't require special permissions.
-
-```bash
-podman run -d --name tautulli \
-  -p 8181:8181 \
-  -e PUID=1000 -e PGID=1000 \
-  -v /containers/tautulli:/config \
-  ghcr.io/daemonless/tautulli:latest
-```
-
-Check the status:
-```bash
-podman ps
-podman logs -f tautulli
-```
-Open `http://<server-ip>:8181` from another machine. Because `pf` `rdr` rules in `cni-rdr/*` do not hairpin host loopback (`localhost`) connections even with `net.pf.filter_local=1`, local checks from the host itself should target the container IP directly (for example via `podman inspect -f '{{.NetworkSettings.IPAddress}}' tautulli`); see [pf.conf Setup](networking.md#pfconf-setup).
-
-### .NET Applications
-Applications like **Radarr** and **Sonarr** require the `allow.mlock` jail annotation to function correctly on FreeBSD.
-
-```bash
-podman run -d --name radarr \
-  -p 7878:7878 \
-  --annotation 'org.freebsd.jail.allow.mlock=true' \
-  -e PUID=1000 -e PGID=1000 \
-  -v /containers/radarr:/config \
-  ghcr.io/daemonless/radarr:latest
-```
-
-### Advanced Setup (Optional)
-
-=== "ZFS Storage"
-    If you're using ZFS, configure Podman to use it for proper copy-on-write layering and snapshot support:
     ```bash
-    zfs create -o mountpoint=/var/db/containers/storage <pool>/podman
+    podman ps
+    podman logs -f tautulli
     ```
-    See [ZFS Storage](zfs.md) for `storage.conf` tuning.
 
-=== "Container DNS"
-    To use container names as hostnames (e.g. `postgres`), the `cni-dnsname` plugin is required.
+    !!! warning "`localhost:8181` times out from the host itself"
+        `pf` `rdr` rules in `cni-rdr/*` do not hairpin host loopback traffic. Open `http://<server-ip>:8181` from another machine on your LAN, or probe the container's CNI IP directly from the host (`podman inspect -f '{{.NetworkSettings.IPAddress}}' tautulli`).
+
+    For **.NET apps** (Radarr, Sonarr, Jellyfin) or **PostgreSQL**, pass the required `allow.*` annotation (see [Jail Permissions](jail-permissions.md)):
+
     ```bash
-    pkg install cni-dnsname
+    mkdir -p /containers/radarr
+    podman run -d --name radarr \
+      --restart always \
+      -p 7878:7878 \
+      --annotation 'org.freebsd.jail.allow.mlock=true' \
+      -e PUID=1000 -e PGID=1000 \
+      -v /containers/radarr:/config \
+      ghcr.io/daemonless/radarr:latest
     ```
-    See [Networking Guide](networking.md) for details.
 
-## AppJail
+=== ":appjail-appjail: AppJail"
 
-### Prerequisites
+    !!! note "OCI-Focused Setup"
+        This setup covers running OCI containers with AppJail and Director. For general FreeBSD jail management, see the [AppJail Handbook](https://appjail.readthedocs.io), `appjail-tutorial(7)`, and `director(1)`.
 
-!!! warning
-    This quick start guide is intended exclusively for OCI container users. For more general information, see the [AppJail Handbook](https://appjail.readthedocs.io), `appjail-tutorial(7)`, `director(1)` and `director-spec(5)` man pages.
+    !!! warning "Configure ZFS Before First Run"
+        If you plan to use ZFS for AppJail, set `ENABLE_ZFS=1` in `/usr/local/etc/appjail/appjail.conf` before creating your first jail. See [ZFS Storage](zfs.md).
 
-!!! warning
-    If you plan to use ZFS, set it up before running AppJail. See below for details.
+    ### 1. Install Packages
 
-Install AppJail and Director
+    ```bash
+    pkg install -y appjail sysutils/py-director
+    ```
 
-```bash
-pkg install -y appjail sysutils/py-director
-```
+    ??? note "Optional: Delegate AppJail & Director with `doas`"
+        To run `appjail`, `appjail-config`, and `appjail-director` without switching to root, create an `appjail` group and add rules to `/usr/local/etc/doas.conf`:
 
-### Host Configuration
+        ```bash
+        pw groupadd -n appjail
+        pw groupmod -n appjail -m "$USER"
+        ```
 
-#### 0. Configure trusted users (optional)
+        ```
+        permit nopass keepenv :appjail as root cmd appjail
+        permit nopass keepenv :appjail as root cmd appjail-config
+        permit nopass keepenv :appjail as root cmd appjail-director
+        ```
 
-AppJail requires privileges to run, but it can be integrated with tools such as [security/doas](https://freshports.org/security/doas) to run it as a user without root privileges. This is recommended when you are the only person using the computer and have privileges, or in cases where there are more than two sysadmins or developers on the same server with root access.
+        Note that `keepenv` keeps Director state under `$HOME/.director`—if you mix `doas`, root shells, and `cron`, run `appjail-director` consistently under the same `$HOME` (or as root). See [Trusted Users on AppJail Handbook](https://appjail.readthedocs.io/en/latest/trusted-users/).
 
-**/usr/local/etc/doas.conf**:
+    ### 2. Enable Networking & Boot Auto-Start
 
-```
-permit nopass keepenv :appjail as root cmd appjail
-```
+    Point `EXT_IF` to your external interface in `/usr/local/etc/appjail/appjail.conf` (check yours with `route -n get default | awk '/interface:/{print $2}'`):
 
-This rule also assumes that you have a group named `appjail`. If you don't, don't worry:
+    ```
+    EXT_IF=em0
+    ```
 
-```bash
-pw groupadd -n appjail
-```
+    Enable IP forwarding and add AppJail's `pf` anchors (only required for Virtual Networks / NAT; bridge-only and IP alias jails do not require `pf`—see [Networking & VLANs](networking.md)):
 
-To add your user to the `appjail` group simply run the following:
+    ```bash
+    sysrc gateway_enable="YES"
+    sysctl net.inet.ip.forwarding=1
+    sysrc pf_enable="YES"
+    sysrc pflog_enable="YES"
+    cat << "EOF" >> /etc/pf.conf
+    nat-anchor "appjail-nat/jail/*"
+    nat-anchor "appjail-nat/network/*"
+    rdr-anchor "appjail-rdr/*"
+    EOF
+    service pf restart
+    service pflog restart
+    ```
 
-```bash
-pw groupmod -n appjail -m "$USER"
-```
+    Enable AppJail at boot (jails with `boot` enabled start automatically on reboot):
 
-Where `$USER` is your user. For these changes to take effect, you must log back into the system if you are adding yourself.
+    ```bash
+    sysrc appjail_enable=YES
+    ```
 
-Similarly, there is a rule for `appjail-config`. The instructions for using it are similar to the above:
+    ### 3. Run Your First Container (`appjail oci run`)
 
-```
-permit nopass :appjail as root cmd appjail-config
-```
+    ```bash
+    mkdir -p /containers/tautulli
+    appjail oci run \
+      -Pd \
+      -u root \
+      -o overwrite=force \
+      -o virtualnet=":<random> default" \
+      -o nat \
+      -o expose="8181:8181" \
+      -o container="boot args:--pull" \
+      -o fstab="/containers/tautulli /config" \
+      -e PUID=1000 \
+      -e PGID=1000 \
+      ghcr.io/daemonless/tautulli:latest tautulli
+    ```
 
-To test the changes above, simply run the following as a non-root user:
+    Enable boot auto-start for the jail and inspect status and logs:
 
-```bash
-appjail help
-appjail-config help
-```
+    ```bash
+    appjail jail boot on tautulli
+    appjail jail list -j tautulli
+    appjail logs tail jails/tautulli/container/$(date +%F).log -f
+    ```
 
-See also: [Trusted Users on AppJail Handbook](https://appjail.readthedocs.io/en/latest/trusted-users/).
+    Open `http://<server-ip>:8181` from another machine on your LAN (like Podman, `pf` `rdr` rules in `appjail-rdr/*` do not hairpin host `localhost` connections—probe the jail's `NETWORK_IP4` directly from the host).
 
-#### 1. Enable Networking
+    ### 4. Declarative Deployments with AppJail Director
 
-!!! tip
-    Not all network options require packet filtering (for example: aliasing, bridge-only, vnet-only, etc.), but it is particularly useful for Virtual Networks, a common network option in deployments.
+    Every Daemonless image page generates a ready-to-download AppJail Director bundle (`appjail-director.yml`, `Makejail`, `.env`, and `template.conf` when jail parameters like `allow.mlock` are needed). Ensure `/containers/tautulli` exists (`mkdir -p /containers/tautulli`) if you skipped Step 3:
 
-AppJail does not require any configuration, as it uses the default settings, but we recommend that you at least configure the `EXT_IF` parameter to point to your external interface.
+    **`appjail-director.yml`**
 
-**/usr/local/etc/appjail/appjail.conf**:
-
-```
-EXT_IF=em0
-```
-
-NAT and port forwarding require IP forwarding, so let's set it up:
-
-```bash
-sysrc gateway_enable="YES"
-sysctl net.inet.ip.forwarding=1
-```
-
-#### 2. Configure Firewall (pf.conf)
-
-AppJail uses anchors like other applications that use `pf(4)` as a backend. Just enable `pf(4)` in your `rc.conf(5)`, put the anchors in the `pf.conf(5)` file and reload the rules.
-
-```bash
-# Enable pf(4):
-sysrc pf_enable="YES"
-sysrc pflog_enable="YES"
-# Put the anchors in pf.conf(5):
-cat << "EOF" >> /etc/pf.conf
-nat-anchor "appjail-nat/jail/*"
-nat-anchor "appjail-nat/network/*"
-rdr-anchor "appjail-rdr/*"
-EOF
-# Reload the pf(4) rules:
-service pf reload
-# Or restart the rc(8) script if you don't have pf(4) started:
-service pf restart
-service pflog restart
-```
-
-See also: [Packet Filter on AppJail Handbook](https://appjail.readthedocs.io/en/latest/networking/packet-filter/).
-
-#### 3. Start AppJail
-
-If you want to start your jails at startup, enable AppJail's `rc(8)` script:
-
-```
-sysrc appjail_enable=YES
-```
-
-### .NET Applications
-
-In an `appjail-template(5)` file, you can define any `jail(8)` parameter, including the one .NET applications need. This is the `template.conf` the Radarr page ships:
-
-```
-exec.start: "/bin/sh /etc/rc"
-exec.stop: "/bin/sh /etc/rc.shutdown jail"
-mount.devfs
-persist
-allow.mlock
-```
-
-The service points at it with `- template: !ENV '${PWD}/template.conf'` under `options:` in `appjail-director.yml`.
-
-### Run Your First Container
-
-Let's deploy a simple web application.
-
-```console
-# mkdir -p -- "/containers/tautulli"
-# appjail oci run \
-    -Pd \
-    -u root \
-    -o overwrite=force \
-    -o virtualnet=":<random> default" \
-    -o nat \
-    -o expose="8181:8181" \
-    -o container="args:--pull" \
-    -o ephemeral \
-    -o fstab="/containers/tautulli /config" \
-    -e PUID=1000 \
-    -e PGID=1000 \
-        ghcr.io/daemonless/tautulli:latest tautulli
-...
-[00:00:54] [ info  ] [tautulli] Detached: pid:97368, log:jails/tautulli/container/2026-03-22.log
-# appjail jail list -j tautulli
-STATUS  NAME      ALT_NAME  TYPE   VERSION       PORTS  NETWORK_IP4
-UP      tautulli  -         thick  15.1-RELEASE  -      10.0.0.3
-# appjail jail list -j tautulli name container_pid
-NAME      CONTAINER_PID
-tautulli  97368
-# appjail logs tail jails/tautulli/container/2026-03-22.log -f
-2026-03-22 04:49:07 - ERROR :: MainThread : Tautulli PlexTV :: PlexTV called, but no token provided.
-2026-03-22 04:49:07 - ERROR :: MainThread : Tautulli PlexTV :: PlexTV called, but no token provided.
-2026-03-22 04:49:08 - INFO :: MainThread : Tautulli WebStart :: Initializing Tautulli web server...
-2026-03-22 04:49:08 - WARNING :: MainThread : Tautulli WebStart :: Web server authentication is disabled!
-2026-03-22 04:49:08 - INFO :: MainThread : Tautulli WebStart :: Thread Pool Size: 10.
-2026-03-22 04:49:08 - INFO :: MainThread : Tautulli WebStart :: Starting Tautulli web server on http://0.0.0.0:8181/
-/app/tautulli/lib/cherrypy/process/servers.py:410: UserWarning: Unable to verify that the server is bound on 8181
-  warnings.warn(msg)
-2026-03-22 04:49:13 - INFO :: MainThread : [22/Mar/2026:04:49:13] ENGINE Serving on http://0.0.0.0:8181
-2026-03-22 04:49:18 - INFO :: MainThread : Tautulli is ready!
-```
-
-Access the UI at `http://10.0.0.3:8181`
-
-**Notes**:
-
-1. `-P`: The environment variables, working directory, and user you have specified will be preserved, which means that if you restart the jail, AppJail will use the parameters you defined in this command. If the OCI image provides a command to be executed, it will also run in the background, even if the jail is restarted.
-2. `-d`: The process will run in the background.
-3. `-u root`: The image's `/init` starts as root, but keep in mind that the application itself runs as the `bsd` user inside the jail, which is also mapped based on the `PUID` and `PGID` environment variables. We recommend specifying the user explicitly. See [this pr](https://github.com/daemonless/dbuild/pull/7) for more details.
-4. `-o overwrite=force`: Destroy the jail if it already exists, so that AppJail will recreate it instead of refusing to do so.
-5. `-o virtualnet=":<random> default" -o nat -o expose="8181:8181"`: Network options. In this case, we chose to use Virtual Networks.
-6. `-o container="args:--pull"`: Let's pull the image every time `buildah(1)` detects changes, so that AppJail always runs the jail using the latest image.
-7. `-o ephemeral`: Mark this jail as ephemeral, so that when it stops (or starts, in the event of a power outage on the computer), AppJail will destroy it.
-8. `ghcr.io/daemonless/tautulli:latest tautulli`: The image, tag, and the jail name. The tag is optional.
-
-### AppJail Director
-
-You can use the `appjail-oci(1)` `run` command to perform quick deployments, which is very convenient; however, sometimes more complex deployments require deploy more than one jail, and that's where AppJail Director comes in. Another advantage of AppJail Director is that it deploys using a declarative format expressed in YAML.
-
-For example, the above deployment can easily be translated into a Director file:
-
-**appjail-director.yml**:
-
-```yaml
-options:
-  - virtualnet: ':<random> default'
-  - nat:
-services:
-  tautulli:
-    name: tautulli
+    ```yaml
     options:
-      - expose: '8181:8181'
-      - container: 'boot args:--pull'
-    oci:
-      user: root
-      environment:
-        - PUID: 1000
-        - PGID: 1000
+      - virtualnet: ':<random> default'
+      - nat:
+    services:
+      tautulli:
+        name: tautulli
+        options:
+          - expose: '8181:8181'
+          - container: 'args:--pull'
+        oci:
+          user: root
+          environment:
+            - PUID: 1000
+            - PGID: 1000
+        volumes:
+          - config: /config
     volumes:
-      - config: /config
-volumes:
-  config:
-    device: '/containers/tautulli'
-```
-
-**Makejail**:
-
-```
-ARG tag=latest
-
-OPTION overwrite=force
-OPTION from=ghcr.io/daemonless/tautulli:${tag}
-```
-
-**.env**:
-
-```
-DIRECTOR_PROJECT=tautulli
-```
-
-By default, `director(1)` uses `Makejail` (which is assumed to be in the same directory as the Director file) as its `appjail-makejail(5)` and executes it. Some options are defined in a `appjail-makejail(5)` file, while others are defined per service. The convention is to specify options that do not change frequently in a `appjail-makejail(5)` file and the rest per service in the Director file. You can also set parameters using `ARG`, as we did above to specify the image tag, whose default value is `latest`. Finally, we define a `.env` file with environment variables loaded by Director.
-
-**Console**:
-
-```
-# appjail-director up
-Starting Director (project:tautulli) ...
-Creating tautulli (tautulli) ... Done.
- - Configuring the user (OCI) ... Done.
- - Configuring the environment (OCI):
-   - PUID ... Done.
-   - PGID ... Done.
-Starting tautulli (tautulli) ... Done.
-Finished: tautulli
-# appjail-director info
-tautulli:
- state: DONE
- last log: /root/.director/logs/2026-03-22_19h02m04s
- locked: false
- services:
-  + tautulli (tautulli)
-# ls /root/.director/logs/2026-03-22_19h02m04s/tautulli/
-makejail.log		oci-environment.log	oci-user.log		start.log
-# tail -1 /root/.director/logs/2026-03-22_19h02m04s/tautulli/start.log
-[00:00:05] [ info  ] [tautulli] Detached: pid:83091, log:jails/tautulli/container/2026-03-22.log
-```
-
-### Advanced Setup (Optional)
-
-=== "ZFS Storage"
-    To enable ZFS, simply add `ENABLE_ZFS=1` to your `appjail.conf(5)` file. You may also need to configure `ZPOOL`, `ZROOTFS`, and `ZOPTS` if the default values do not suit your environment.
-
-    See also: [ZFS on AppJail Handbook](https://appjail.readthedocs.io/en/latest/ZFS/).
-
-=== "Container DNS"
-    AppJail copies `DEFAULT_RESOLV_CONF` to the jail's `resolv.conf(5)` file, whose default value is `/etc/resolv.conf`. Since this file can be modified by many programs, it is recommended that you configure a custom `resolv.conf(5)` file in a more stable location, such as `/usr/local/etc/appjail/resolv.conf`.
-
-    **/usr/local/etc/appjail/appjail.conf**:
-
-    ```
-    DEFAULT_RESOLV_CONF=/usr/local/etc/appjail/resolv.conf
+      config:
+        device: '/containers/tautulli'
     ```
 
-    AppJail can be integrated with a third-party DNS server, and we can configure that server to read a `hosts(5)` file modified by `appjail-dns(8)`. Our first-class citizen is `dns/dnsmasq`, so let’s set it up. Before doing so, keep in mind that our `resolv.conf(5)` must point to an IP address where DNSMasq can receive packets, but the problem is that if we use a dynamic IP address, this can be problematic. To create a more deterministic environment, we’ll create an `if_tap(4)` interface and set a static IP address, so that our jails point to DNSMasq using that IP address.
+    **`Makejail`**
+
+    ```
+    ARG tag=latest
+
+    OPTION overwrite=force
+    OPTION container=boot
+    OPTION from=ghcr.io/daemonless/tautulli:${tag}
+    ```
+
+    **`.env`**
+
+    ```
+    DIRECTOR_PROJECT=tautulli
+    ```
+
+    Bring the project up:
 
     ```bash
-    sysrc cloned_interfaces+="tap0"
-    sysrc ifconfig_tap0_name="ajdns"
-    sysrc ifconfig_ajdns="inet 172.0.0.1/32"
-    service netif cloneup
-    service netif start ajdns
+    appjail-director up
+    appjail-director info
     ```
 
-    **/usr/local/etc/appjail/resolv.conf**:
+    For ZFS storage, `pf`-free VNET bridges, container DNS (`appjail-dns` + `dnsmasq`), and jail parameters (`template.conf`), see [ZFS Storage](zfs.md), [Networking & VLANs](networking.md), and [Jail Permissions](jail-permissions.md).
 
-    ```
-    nameserver 172.0.0.1
-    ```
+=== ":fjord-fjord: fjord"
 
-    Let's install and configure DNSMasq and the `appjail-dns` rc script. Note that `dnsmasq` should be started after the virtualnet bridge exists (or restarted with `service dnsmasq restart` once created).
+    **[fjord](https://fjord.daemonless.io)** is the fastest way to run Daemonless images on FreeBSD. It inspects your host, configures `pf`, networking, and ZFS storage, and installs single apps or multi-service stacks on either **Podman** or **AppJail**.
+
+    ### 1. Install and Enable fjord
 
     ```bash
-    pkg install dnsmasq
-    sysrc appjail_dns_enable="YES"
-    sysrc dnsmasq_enable="YES"
-    sysrc dnsmasq_conf="/usr/local/share/appjail/files/dnsmasq.conf"
-    touch /var/tmp/appjail-hosts
-    service dnsmasq start
-    service appjail-dns start
-    cp /usr/local/etc/appjail/resolv.conf /etc/resolv.conf
+    pkg install sysutils/fjord
+    sysrc fjordd_enable=YES
+    service fjordd start
     ```
 
-    To test our configuration, simply use a jail's name as the hostname and try to resolve it using a tool like `host(1)`.
+    ### 2. Complete the Setup Wizard
 
-    ```console
-    # host tautulli
-    tautulli has address 10.0.0.3
-    ```
+    Open `http://<server-ip>:3567` in your browser. The built-in setup wizard:
 
-    If you've created a jail and then run `host(1)` before the `appjail-dns` rc script detects the changes, you may receive an `NXDOMAIN` error. If you don't want to wait, simply restart the `appjail-dns` rc script.
+    *   Verifies host prerequisites (`fdescfs`, `pf`, `ocijail`, CNI plugins, or AppJail).
+    *   Detects your ZFS pool and configures container storage and `/containers`.
+    *   Sets up bridge or LAN-bridged networking so containers can get their own LAN IP on your existing bridge.
 
-    ```console
-    # service appjail-dns restart
-    Stopping appjail_dns.
-    Waiting for PIDS: 89362.
-    AppJail log file (DNS): /var/log/appjail.log
-    Starting appjail_dns.
-    # host tautulli
-    tautulli has address 10.0.0.3
-    ```
+    ### 3. Deploy Your First App
 
-    !!! note
-        Please note that this only works with Virtual Networks.
+    1.  Open the **App Store** in the fjord web UI and search for **Tautulli** (or any image in the fleet).
+    2.  Review the pre-filled paths, ports, and `PUID`/`PGID` values.
+    3.  Click **Install**. fjord pulls the image, applies required jail parameters (`allow.mlock`, `allow.sysvipc`, etc.) automatically, and verifies the app comes up healthy.
 
-    See also: [DNS on AppJail Handbook](https://appjail.readthedocs.io/en/latest/networking/DNS/).
+    **Recommended next installs in fjord:**
+
+    *   **[Reverse Proxy](../reverse-proxy/index.md)** — Automatic `*.home.lan` HTTPS names for every stack you deploy.
+    *   **[Package Cache](../pkg-cache/index.md)** — Local `pkg`/`apt`/`dnf` cache to speed up host, jail, and VM updates.
+
+    See the [fjord documentation](https://fjord.daemonless.io) for CLI usage, automated reverse-proxy hostnames, and one-click upgrades with rollback.
+
+=== ":bastille-bastille: Bastille"
+
+    !!! warning "Experimental Support"
+        Bastille's OCI support is **experimental** in Daemonless. Each image page includes generated Bastille instructions, but we do not run automated CI tests against Bastille the way we do for Podman and AppJail.
+
+    Bastille's OCI jail support and `bastille up` compose workflow are under active upstream development and may require a newer Bastille release than what is currently in FreeBSD quarterly ports. Both shared-host networking (`inherit`) and VNET are supported upstream for OCI jails.
+
+    *   See the [Bastille OCI Jail documentation](https://bastille.readthedocs.io/en/master/chapters/jail-types.html#oci-jail) and [`bastille up` reference](https://bastille.readthedocs.io/en/master/chapters/subcommands/up.html) for host setup and networking options.
+    *   If you want a fully CI-tested runtime today, use **Podman**, **AppJail**, or **fjord**.
+    *   If Bastille is your runtime of choice, patches and feedback to improve our Bastille templates are very welcome.
 
 ---
 
 ## Next Steps
-- [Available Images](../images/index.md) — Full image fleet
-- [Permissions](permissions.md) — Understanding PUID/PGID
-- [Networking](networking.md) — Port forwarding vs host network
-- [Image Tagging](tagging.md) — Choosing between `:latest`, `:pkg`, and `:pkg-latest`
-- [Troubleshooting](troubleshooting.md) — Common FreeBSD container fixes
+
+- [Available Images](../images/index.md) — Browse the full image catalog
+- [Permissions (PUID/PGID)](permissions.md) — Map host file ownership cleanly
+- [Jail Permissions (`allow.*`)](jail-permissions.md) — Configure `allow.mlock`, `allow.sysvipc`, and more
+- [Networking & VLANs](networking.md) — Bridge, Virtual Networks, VNET, and container DNS
+- [ZFS Storage](zfs.md) — Copy-on-write engine storage and per-app `/containers` snapshots
+- [Updates & Maintenance](operations.md) — Upgrades, backups, pruning, and logs
+- [Troubleshooting](troubleshooting.md) — Common FreeBSD host and runtime fixes
