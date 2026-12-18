@@ -104,3 +104,6 @@ CycloneDX and SPDX are the two ISO-recognized SBOM standards. Shipping both,
 signed and attached to each image, is aligned with the SBOM/attestation
 expectations of frameworks like the EU Cyber Resilience Act (CRA) and typical
 enterprise procurement checklists.
+
+!!! tip "Prefer to build every layer yourself?"
+    If your environment requires zero third-party pre-built container images, see [Building from Source](guides/building-from-source.md) to build Daemonless images locally from the official FreeBSD Project OCI runtime and `pkg.FreeBSD.org`.
