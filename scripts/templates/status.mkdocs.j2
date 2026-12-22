@@ -111,11 +111,16 @@ FreeBSD-native OCI applications, multi-service stacks, and network appliances bu
       <span class="fleet-cat-count">{{ active_configs | length }}</span>
     </button>
     {%- for cat in ordered_cats %}
-    {%- set cat_count = active_configs | selectattr('category', 'equalto', cat) | list | length %}
+    {%- set ns = namespace(count=0) %}
+    {%- for item in active_configs %}
+      {%- if (item.category or 'Uncategorized') == cat %}{%- set ns.count = ns.count + 1 %}{%- endif %}
+    {%- endfor %}
+    {%- if ns.count > 0 %}
     <button type="button" class="fleet-cat-tab" data-category="{{ cat }}" aria-pressed="false">
       <span>{{ cat }}</span>
-      <span class="fleet-cat-count">{{ cat_count }}</span>
+      <span class="fleet-cat-count">{{ ns.count }}</span>
     </button>
+    {%- endif %}
     {%- endfor %}
   </div>
 </div>
@@ -155,14 +160,15 @@ FreeBSD-native OCI applications, multi-service stacks, and network appliances bu
       {%- if c.type == 'stack' or c.is_stack %}{%- set _ = scopes.append('stacks') %}{%- endif %}
       {%- if c.type == 'appliance' %}{%- set _ = scopes.append('appliances') %}{%- endif %}
     {%- endif %}
+    {%- set norm_cat = c.category or 'Uncategorized' %}
     {%- set child_info = folded_children.get(c.name) %}
     {%- set tags_str = (c.image_tags or []) | join(' ') %}
     <article class="fleet-card{% if c.part_of %} fleet-card--part{% endif %}"
       data-app="{{ c.name }}"
-      data-category="{{ c.category }}"
+      data-category="{{ norm_cat }}"
       data-scopes="{{ scopes | join(' ') }}"
       {% if c.part_of %}data-part-of="{{ c.part_of }}"{% endif %}
-      data-search="{{ c.name }} {{ c.title }} {{ c.category }} {{ tags_str }} {{ (c.description or '') | replace('<br>', ' ') | replace('`', '') }} {{ child_info.names | join(' ') if child_info else '' }}">
+      data-search="{{ c.name }} {{ c.title }} {{ norm_cat }} {{ tags_str }} {{ (c.description or '') | replace('<br>', ' ') | replace('`', '') }} {{ child_info.names | join(' ') if child_info else '' }}">
       <div class="fleet-card__header">
         <div class="fleet-card__logo">
           {%- if c.logo_dark %}
@@ -177,7 +183,7 @@ FreeBSD-native OCI applications, multi-service stacks, and network appliances bu
         <div class="fleet-card__headings">
           <a class="fleet-card__title" href="{{ c.name }}/">{{ c.title }}</a>
           <div class="fleet-card__subrow">
-            <span class="fleet-card__category">{{ c.category }}</span>
+            <span class="fleet-card__category">{{ norm_cat }}</span>
             {%- if c.type == 'stack' or c.is_stack %}
             <span class="fleet-badge fleet-badge--stack">Stack</span>
             {%- elif c.type == 'appliance' %}
@@ -243,11 +249,12 @@ FreeBSD-native OCI applications, multi-service stacks, and network appliances bu
         {%- if c.type == 'appliance' %}{%- set _ = scopes.append('appliances') %}{%- endif %}
       {%- endif %}
       {%- set _ = scopes.append('all') %}
+      {%- set norm_cat = c.category or 'Uncategorized' %}
       <article class="fleet-card fleet-card--deprecated"
         data-app="{{ c.name }}"
-        data-category="{{ c.category }}"
+        data-category="{{ norm_cat }}"
         data-scopes="{{ scopes | join(' ') }}"
-        data-search="{{ c.name }} {{ c.title }} {{ c.category }} {{ (c.description or '') | replace('<br>', ' ') | replace('`', '') }}">
+        data-search="{{ c.name }} {{ c.title }} {{ norm_cat }} {{ (c.description or '') | replace('<br>', ' ') | replace('`', '') }}">
         <div class="fleet-card__header">
           <div class="fleet-card__logo">
             {%- if c.logo_dark %}
@@ -262,7 +269,7 @@ FreeBSD-native OCI applications, multi-service stacks, and network appliances bu
           <div class="fleet-card__headings">
             <a class="fleet-card__title" href="{{ c.name }}/">{{ c.title }}</a>
             <div class="fleet-card__subrow">
-              <span class="fleet-card__category">{{ c.category }}</span>
+              <span class="fleet-card__category">{{ norm_cat }}</span>
               <span class="fleet-badge fleet-badge--deprecated">Deprecated</span>
             </div>
           </div>
@@ -297,7 +304,8 @@ FreeBSD-native OCI applications, multi-service stacks, and network appliances bu
 {%- set is_base_or_cli = (c.type == 'base' or c.image_class in ['base', 'cli']) %}
 {%- set scopes = ['all'] %}
 {%- if is_base_or_cli %}{%- set _ = scopes.append('base') %}{%- else %}{%- set _ = scopes.append('apps') %}{%- if c.type == 'stack' or c.is_stack %}{%- set _ = scopes.append('stacks') %}{%- endif %}{%- if c.type == 'appliance' %}{%- set _ = scopes.append('appliances') %}{%- endif %}{%- endif %}
-| {% if c.logo_dark %}<img class="app-logo-col no-glb" src="/images/logos/{{ c.logo }}#only-light" alt="{{ c.title }}"><img class="app-logo-col no-glb" src="/images/logos/{{ c.logo_dark }}#only-dark" alt="{{ c.title }}">{% elif c.logo %}<img class="app-logo-col no-glb" src="/images/logos/{{ c.logo }}" alt="{{ c.title }}">{% else %}{{ c.icon }}{% endif %} | [**{{ c.title }}**]({{ c.name }}.md)<span class="fleet-row-meta" data-app="{{ c.name }}" data-category="{{ c.category }}" data-scopes="{{ scopes | join(' ') }}" {% if c.part_of %}data-part-of="{{ c.part_of }}"{% endif %} data-search="{{ c.name }} {{ c.title }} {{ c.category }} {{ (c.image_tags or []) | join(' ') }}" hidden></span> | **{{ c.category }}** | {{ c.description }} | [:simple-github:]({{ c.repo_url }}){target=_blank} {% if c.upstream_url %} · [:material-link-variant:]({{ c.upstream_url }}){target=_blank}{% endif %} | [{{ c.last_update }}]({{ c.repo_url }}/commits){target=_blank} |
+{%- set norm_cat = c.category or 'Uncategorized' %}
+| {% if c.logo_dark %}<img class="app-logo-col no-glb" src="/images/logos/{{ c.logo }}#only-light" alt="{{ c.title }}"><img class="app-logo-col no-glb" src="/images/logos/{{ c.logo_dark }}#only-dark" alt="{{ c.title }}">{% elif c.logo %}<img class="app-logo-col no-glb" src="/images/logos/{{ c.logo }}" alt="{{ c.title }}">{% else %}{{ c.icon }}{% endif %} | [**{{ c.title }}**]({{ c.name }}.md)<span class="fleet-row-meta" data-app="{{ c.name }}" data-category="{{ norm_cat }}" data-scopes="{{ scopes | join(' ') }}" {% if c.part_of %}data-part-of="{{ c.part_of }}"{% endif %} data-search="{{ c.name }} {{ c.title }} {{ norm_cat }} {{ (c.image_tags or []) | join(' ') }}" hidden></span> | **{{ norm_cat }}** | {{ c.description }} | [:simple-github:]({{ c.repo_url }}){target=_blank} {% if c.upstream_url %} · [:material-link-variant:]({{ c.upstream_url }}){target=_blank}{% endif %} | [{{ c.last_update }}]({{ c.repo_url }}/commits){target=_blank} |
 {%- endfor %}
 
 {% if deprecated_configs %}
@@ -312,7 +320,8 @@ The following images are no longer actively maintained.
 {%- set scopes = [] %}
 {%- if is_base_or_cli %}{%- set _ = scopes.append('base') %}{%- else %}{%- set _ = scopes.append('apps') %}{%- if c.type == 'stack' or c.is_stack %}{%- set _ = scopes.append('stacks') %}{%- endif %}{%- if c.type == 'appliance' %}{%- set _ = scopes.append('appliances') %}{%- endif %}{%- endif %}
 {%- set _ = scopes.append('all') %}
-| {% if c.logo_dark %}<img class="app-logo-col no-glb" src="/images/logos/{{ c.logo }}#only-light" alt="{{ c.title }}"><img class="app-logo-col no-glb" src="/images/logos/{{ c.logo_dark }}#only-dark" alt="{{ c.title }}">{% elif c.logo %}<img class="app-logo-col no-glb" src="/images/logos/{{ c.logo }}" alt="{{ c.title }}">{% else %}{{ c.icon }}{% endif %} | [**{{ c.title }}**]({{ c.name }}.md) <span class="fleet-badge fleet-badge--deprecated">Deprecated</span><span class="fleet-row-meta" data-app="{{ c.name }}" data-category="{{ c.category }}" data-scopes="{{ scopes | join(' ') }}" data-search="{{ c.name }} {{ c.title }} {{ c.category }}" hidden></span> | **{{ c.category }}** | {{ c.description }}<br> :material-information-outline: **Deprecated**: {{ c.deprecated.reason }}{% if c.deprecated.replacement %} Use [{{ c.deprecated.replacement }}]({{ c.deprecated.replacement }}.md).{% endif %} | [:simple-github:]({{ c.repo_url }}){target=_blank} {% if c.upstream_url %} · [:material-link-variant:]({{ c.upstream_url }}){target=_blank}{% endif %} | [{{ c.last_update }}]({{ c.repo_url }}/commits){target=_blank} |
+{%- set norm_cat = c.category or 'Uncategorized' %}
+| {% if c.logo_dark %}<img class="app-logo-col no-glb" src="/images/logos/{{ c.logo }}#only-light" alt="{{ c.title }}"><img class="app-logo-col no-glb" src="/images/logos/{{ c.logo_dark }}#only-dark" alt="{{ c.title }}">{% elif c.logo %}<img class="app-logo-col no-glb" src="/images/logos/{{ c.logo }}" alt="{{ c.title }}">{% else %}{{ c.icon }}{% endif %} | [**{{ c.title }}**]({{ c.name }}.md) <span class="fleet-badge fleet-badge--deprecated">Deprecated</span><span class="fleet-row-meta" data-app="{{ c.name }}" data-category="{{ norm_cat }}" data-scopes="{{ scopes | join(' ') }}" data-search="{{ c.name }} {{ c.title }} {{ norm_cat }}" hidden></span> | **{{ norm_cat }}** | {{ c.description }}<br> :material-information-outline: **Deprecated**: {{ c.deprecated.reason }}{% if c.deprecated.replacement %} Use [{{ c.deprecated.replacement }}]({{ c.deprecated.replacement }}.md).{% endif %} | [:simple-github:]({{ c.repo_url }}){target=_blank} {% if c.upstream_url %} · [:material-link-variant:]({{ c.upstream_url }}){target=_blank}{% endif %} | [{{ c.last_update }}]({{ c.repo_url }}/commits){target=_blank} |
 {%- endfor %}
 {% endif %}
 

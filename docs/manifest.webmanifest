@@ -1,0 +1,21 @@
+{
+  "name": "Daemonless",
+  "short_name": "Daemonless",
+  "description": "FreeBSD-native OCI container images, multi-service stacks, and fjord.",
+  "start_url": "/images/",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#f97316",
+  "icons": [
+    {
+      "src": "/assets/daemonless-logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "/assets/daemonless-logo.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
