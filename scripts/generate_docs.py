@@ -11,7 +11,9 @@ import subprocess
 import sys
 import urllib.error
 import urllib.request
+import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
+from email.utils import format_datetime
 from pathlib import Path
 
 import jinja2
@@ -449,6 +451,174 @@ def get_last_commit_date(repo_path: Path) -> str:
     return "Unknown"
 
 
+def fetch_org_created_dates(org: str = "daemonless") -> dict[str, str]:
+    """Fetch public repo created_at ISO-8601 UTC timestamps from GitHub API."""
+    dates: dict[str, str] = {}
+    headers = {"Accept": "application/vnd.github+json"}
+    token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    page = 1
+    while True:
+        url = f"https://api.github.com/orgs/{org}/repos?type=public&per_page=100&page={page}"
+        req = urllib.request.Request(url, headers=headers)
+        try:
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                data = json.loads(resp.read())
+        except Exception as e:  # pylint: disable=broad-exception-caught
+            print(f"Warning: could not fetch org created_at dates ({e})")
+            return dates
+        if not data:
+            break
+        for repo in data:
+            name = repo.get("name")
+            created_at = repo.get("created_at")
+            if name and created_at:
+                dates[name] = created_at
+        if len(data) < 100:
+            break
+        page += 1
+    return dates
+
+
+def get_created_at(repo_path: Path, org_dates: dict[str, str]) -> str:
+    """Return ISO-8601 creation timestamp for a repo, falling back to full git history."""
+    if repo_path.name in org_dates:
+        return org_dates[repo_path.name]
+    try:
+        shallow = subprocess.run(
+            ["git", "rev-parse", "--is-shallow-repository"],
+            cwd=repo_path,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if shallow.returncode == 0 and shallow.stdout.strip() == "true":
+            return ""
+        result = subprocess.run(
+            ["git", "log", "--reverse", "--format=%cI"],
+            cwd=repo_path,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if result.returncode == 0:
+            for line in result.stdout.splitlines():
+                line = line.strip()
+                if line:
+                    return line
+    except Exception:  # pylint: disable=broad-exception-caught
+        pass
+    return ""
+
+
+_PIN_RE = re.compile(r"^\s*#\s*PIN:\s*(.+?)\s*$")
+
+
+def collect_pins(repo_path: Path) -> list[dict]:
+    """Collect `# PIN:` annotations from Containerfile*.j2 (or Containerfile*)."""
+    candidates = [p for p in sorted(repo_path.glob("Containerfile*.j2")) if p.is_file()]
+    if not candidates:
+        candidates = [
+            p
+            for p in sorted(repo_path.glob("Containerfile*"))
+            if p.is_file() and not p.name.endswith(".bak")
+        ]
+    pins: list[dict] = []
+    for path in candidates:
+        try:
+            text = path.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        for lineno, line in enumerate(text.splitlines(), 1):
+            m = _PIN_RE.match(line)
+            if m:
+                pins.append({"file": path.name, "line": lineno, "reason": m.group(1)})
+    return pins
+
+
+def _parse_iso_utc(value: str) -> datetime.datetime | None:
+    if not value:
+        return None
+    try:
+        dt = datetime.datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=datetime.timezone.utc)
+    return dt.astimezone(datetime.timezone.utc)
+
+
+def generate_rss_feed(configs: list[dict], limit: int = 50) -> None:
+    """Generate static RSS 2.0 feed of newly added active images."""
+    dated: list[tuple[datetime.datetime, dict]] = []
+    for c in configs:
+        if c.get("deprecated"):
+            continue
+        dt = _parse_iso_utc(c.get("created_at", ""))
+        if dt is not None:
+            dated.append((dt, c))
+    dated.sort(key=lambda pair: (pair[0], pair[1]["name"]), reverse=True)
+    items = dated[:limit]
+
+    ET.register_namespace("atom", "http://www.w3.org/2005/Atom")
+    rss = ET.Element("rss", {"version": "2.0"})
+    channel = ET.SubElement(rss, "channel")
+    ET.SubElement(channel, "title").text = "Daemonless — New FreeBSD OCI Images"
+    ET.SubElement(channel, "link").text = "https://daemonless.io/images/"
+    ET.SubElement(channel, "description").text = (
+        "Newly added FreeBSD-native OCI container images and stacks from Daemonless."
+    )
+    ET.SubElement(channel, "language").text = "en-us"
+    ET.SubElement(
+        channel,
+        "{http://www.w3.org/2005/Atom}link",
+        {
+            "href": "https://daemonless.io/feed_rss_created.xml",
+            "rel": "self",
+            "type": "application/rss+xml",
+        },
+    )
+    if items:
+        ET.SubElement(channel, "lastBuildDate").text = format_datetime(
+            items[0][0], usegmt=True
+        )
+
+    for dt, c in items:
+        item = ET.SubElement(channel, "item")
+        url = f"https://daemonless.io/images/{c['name']}/"
+        ET.SubElement(item, "title").text = c.get("title") or c["name"]
+        ET.SubElement(item, "link").text = url
+        ET.SubElement(item, "guid", {"isPermaLink": "true"}).text = url
+        ET.SubElement(item, "pubDate").text = format_datetime(dt, usegmt=True)
+        ET.SubElement(item, "category").text = c.get("category") or "Uncategorized"
+        raw_desc = (c.get("description") or "").replace("<br>", " ").replace("`", "")
+        ET.SubElement(item, "description").text = re.sub(r"\s+", " ", raw_desc).strip()
+
+    ET.indent(rss, space="  ")
+    out_path = REPO_ROOT / "docs" / "feed_rss_created.xml"
+    xml_bytes = ET.tostring(rss, encoding="utf-8", xml_declaration=True)
+    out_path.write_bytes(xml_bytes + b"\n")
+    print(f"Generated docs/feed_rss_created.xml ({len(items)} items)")
+
+
+def generate_pinned_page(configs: list[dict]) -> None:
+    """Generate docs/pinned.md listing active images with `# PIN:` comments."""
+    try:
+        tmpl = env.get_template("pinned.md.j2")
+    except jinja2.TemplateNotFound:
+        print("Warning: pinned.md.j2 not found, skipping Pinned Images page")
+        return
+    pinned = sorted(
+        (c for c in configs if not c.get("deprecated") and c.get("pins")),
+        key=lambda c: (c.get("title") or c["name"]).lower(),
+    )
+    pin_count = sum(len(c["pins"]) for c in pinned)
+    content = tmpl.render(pinned_configs=pinned, pin_count=pin_count)
+    (REPO_ROOT / "docs" / "pinned.md").write_text(content, encoding="utf-8")
+    print(f"Generated docs/pinned.md ({pin_count} pin(s) across {len(pinned)} image(s))")
+
+
 def generate_org_readme(configs):
     """Generate the GitHub Organization README (daemonless/README.md)."""
     if REPOS_DIR != REPO_ROOT.parent.resolve() and os.environ.get("WRITE_ORG_README") != "1":
@@ -584,6 +754,7 @@ def main():
         if config and config.get("name") not in EXCLUDED_IMAGES:
             loaded.append((repo, config))
 
+    org_dates = fetch_org_created_dates()
     hidden = unpublished([c for _, c in loaded])
     for repo, config in loaded:
         if config["name"] in hidden:
@@ -591,6 +762,8 @@ def main():
             continue
 
         config["last_update"] = get_last_commit_date(repo)
+        config["created_at"] = get_created_at(repo, org_dates)
+        config["pins"] = collect_pins(repo)
 
         screenshot_exts = {".png", ".jpg", ".jpeg", ".gif", ".webp"}
         screenshots_src = repo / ".daemonless" / "screenshots"
@@ -668,6 +841,8 @@ def main():
 
     render_zensical_config(configs)
     generate_homepage(configs)
+    generate_rss_feed(configs)
+    generate_pinned_page(configs)
     generate_status_page(configs)
     generate_org_readme(configs)
     generate_appliances_page(configs)
