@@ -23,5 +23,7 @@ docs/guides/appliances.md
 docs/guides/llm-policy.md
 docs/architecture.md
 docs/daemonless-versions.json
+docs/feed_rss_created.xml
 docs/index.md
+docs/pinned.md
 zensical.toml
