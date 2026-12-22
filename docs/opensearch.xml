@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<OpenSearchDescription xmlns="http://a9.com/-/spec/opensearch/1.1/">
+  <ShortName>Daemonless</ShortName>
+  <Description>Search FreeBSD-native OCI container images and stacks on daemonless.io</Description>
+  <InputEncoding>UTF-8</InputEncoding>
+  <Image width="32" height="32" type="image/x-icon">https://daemonless.io/assets/favicon.ico</Image>
+  <Url type="text/html" method="get" template="https://daemonless.io/images/?q={searchTerms}"/>
+</OpenSearchDescription>
