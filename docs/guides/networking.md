@@ -21,6 +21,9 @@ For friendly `*.home.lan` hostnames and automatic HTTPS across bridge or LAN con
 
 === ":podman-podman: Podman"
 
+    !!! tip "Using Netavark (Podman 5 opt-in / Podman 6 required)"
+        The sections below document Podman 5's legacy CNI backend (`cni-dnsname` and `cni-epair`). For the modern **Netavark + `aardvark-dns`** backend—including automated CNI migration (`netavark-migrate`), `pf` sub-anchors that survive `service pf restart`, unmanaged LAN/VLAN bridges, and native DHCP—see the [Netavark for Podman Guide](netavark.md).
+
     ### Bridge Networking (Default)
 
     Containers receive a private IP on a CNI bridge (default `10.88.0.0/16`) and expose ports via `pf` redirects:
@@ -91,6 +94,7 @@ For friendly `*.home.lan` hostnames and automatic HTTPS across bridge or LAN con
     sysrc cloned_interfaces+="bridge0"
     sysrc ifconfig_bridge0="addm em0 up"
     service netif cloneup
+    service netif start bridge0
     ```
 
     2. Define `/usr/local/etc/cni/net.d/lan-bridge.conflist` pointing `"master"` at the host **bridge** (not the physical NIC):
