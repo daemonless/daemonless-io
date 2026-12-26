@@ -1156,6 +1156,13 @@
         countEl.textContent = activeCardMatches + " FreeBSD OCI images";
       }
       if (emptyEl) {
+        const emptyTitleEl = document.getElementById("fleet-empty-title");
+        if (emptyTitleEl) {
+          const trimmed = (rawQuery || "").trim();
+          emptyTitleEl.textContent = trimmed
+            ? 'No packaged image matches "' + trimmed + '" yet.'
+            : "No images match your current scope and category filters.";
+        }
         emptyEl.hidden = (activeCardMatches + depCardMatches) > 0;
       }
       if (syncUrl) syncCatalogUrl(scopeFilter, categoryFilter, rawQuery);
