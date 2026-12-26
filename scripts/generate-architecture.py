@@ -135,17 +135,26 @@ def mermaid(images: dict) -> str:
         "```mermaid",
         "flowchart LR",
     ]
+    if "base-core" in images:
+        lines.append('    freebsd_runtime["freebsd-runtime<br/><small>FreeBSD official</small>"]')
     for n in nodes:
         apps = [c for c in children(images, n) if not is_parent(images, c)]
         label = f"{n}<br/><small>{len(apps)} images</small>" if apps else n
         lines.append(f'    {n.replace("-", "_")}["{label}"]')
+    if "base-core" in images:
+        lines.append("    freebsd_runtime --> base_core")
     for n in nodes:
         p = images.get(n)
         if p in nodes:
             lines.append(f'    {p.replace("-", "_")} --> {n.replace("-", "_")}')
     lines += [
+        "    classDef upstreamStyle fill:#2c3e50,stroke:#333,color:#fff",
         "    classDef baseStyle fill:#ab2b28,stroke:#333,color:#fff",
         "    classDef intermediateStyle fill:#d35400,stroke:#333,color:#fff",
+    ]
+    if "base-core" in images:
+        lines.append("    class freebsd_runtime upstreamStyle")
+    lines += [
         "    class " + ",".join(b.replace("-", "_") for b in BASES if b in images) + " baseStyle",
         "    class " + ",".join(i.replace("-", "_") for i in INTERMEDIATES if i in images) + " intermediateStyle",
         "```",
@@ -153,9 +162,15 @@ def mermaid(images: dict) -> str:
     return "\n".join(lines)
 
 
+def built_on_label(images: dict, name: str) -> str:
+    if name == "base-core":
+        return "freebsd-runtime (FreeBSD official)"
+    return images.get(name) or "-"
+
+
 def generate_page(images: dict) -> str:
     base_rows = "\n".join(
-        f"| **{b}** | {images.get(b) or '-'} | {desc} |" for b, desc in BASES.items() if b in images
+        f"| **{b}** | {built_on_label(images, b)} | {desc} |" for b, desc in BASES.items() if b in images
     )
     inter_rows = "\n".join(
         f"| **{i}** | {images.get(i) or '-'} | {desc} |" for i, desc in INTERMEDIATES.items() if i in images
@@ -190,6 +205,13 @@ How daemonless container images are layered.
 {mermaid(images)}
 
 ## Base Layer
+
+Everything starts from **freebsd-runtime** ([`ghcr.io/freebsd/freebsd-runtime`](https://github.com/orgs/freebsd/packages/container/package/freebsd-runtime)),
+the official FreeBSD OCI userland published by the FreeBSD Project (also
+available as release archives on `download.freebsd.org`). **base-core**
+builds on top of it with `pkg`, CA certificates, locales, and the `bsd`
+user (`1000:1000`). See [Building from Source](guides/building-from-source.md)
+if you want to load `freebsd-runtime` directly instead of pulling from GHCR.
 
 | Image | Built on | What it gives you |
 |-------|----------|-------------------|
