@@ -268,7 +268,7 @@ cit:
 | `allow.mlock` | .NET apps (Radarr, Sonarr, Prowlarr, Lidarr) |
 | `allow.sysvipc` | PostgreSQL |
 
-These annotations are passed to `podman run` during testing. In production, they are set via `--annotation` in the deploy playbook.
+These annotations are passed to `podman run` during testing. In production, they are set under `annotations:` in `compose.yaml` (or via `--annotation` with `podman run`).
 
 ## Platform QA
 

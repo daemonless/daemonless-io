@@ -43,7 +43,7 @@ graph TD
 - name: Run CI Pipeline
   uses: vmactions/freebsd-vm@v1
   with:
-    release: "15.0"
+    release: "15.1-zfs"
     usesh: true
     run: |
       pkg install -y sysutils/py-dbuild

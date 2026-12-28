@@ -96,7 +96,7 @@ Daemonless images are standard OCI images—the same format used by Docker and P
 
     ### 3. Configure `pf` (Default NAT Bridge Mode Only)
 
-    `pf` is only required for Podman's default CNI bridge mode with port forwarding (`-p`). If you plan to use `--network=host` or direct LAN bridges (`cni-epair`), you can skip this step and see [Networking & VLANs](networking.md).
+    `pf` is only required for Podman's default CNI bridge mode with port forwarding (`-p`). If you plan to use `--network=host`, [Netavark](netavark.md), or direct LAN bridges (`cni-epair`), see [Networking & VLANs](networking.md).
 
     Find your external interface name first:
 

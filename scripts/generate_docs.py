@@ -631,9 +631,10 @@ def generate_org_readme(configs):
         print("Warning: ORGANIZATION_README.j2 not found, skipping Org README")
         return
 
+    active = [c for c in configs if not c.get("deprecated")]
     by_category = {}
-    for config in configs:
-        cat = config.get("category", "Uncategorized")
+    for config in active:
+        cat = config.get("category") or "Uncategorized"
         by_category.setdefault(cat, []).append(config)
 
     categories = [c for c in VALID_CATEGORIES if c in by_category]

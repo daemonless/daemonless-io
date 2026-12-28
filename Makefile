@@ -8,7 +8,7 @@ PKGCACHE_SRC ?= ../pkg-cache
 # Zensical SSG
 ZENSICAL = zensical
 ZEN_CONFIG = zensical.toml
-# Zensical 0.0.30 opens many files via pygments; raise the fd limit to the max
+# Zensical opens many files via pygments; raise the fd limit to the max
 # the host allows. Soft->hard works locally and on CI runners (where a fixed
 # 200000 exceeds the hard limit and errors). Never fail the recipe over it.
 ZEN_ULIMIT = ulimit -n $$(ulimit -Hn) 2>/dev/null || true;

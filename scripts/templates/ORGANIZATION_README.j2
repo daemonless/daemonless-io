@@ -1,15 +1,16 @@
 # Daemonless
 
-Native FreeBSD OCI container images for self-hosted applications.
+Native FreeBSD OCI container images, multi-service stacks, and network appliances.
 
-**No Linux VM required.** Run your containers directly on FreeBSD using Podman + ocijail.
+**No Linux VM required.** Run containers directly on FreeBSD using [fjord](https://fjord.daemonless.io), Podman (`ocijail`), AppJail, or any OCI-compliant runtime.
 
 ## Features
 
-- **One Process per Container** - The app is the container's process, so your runtime restarts, stops and logs it; multi-service appliances use `rcd`
+- **One Process per Container** - Direct process execution via `base-exec` so your runtime manages restarts, stops, and logs, with `base-rcd` (`rcd`) for multi-service appliances
+- **Multi-Runtime** - Works across [fjord](https://fjord.daemonless.io), Podman + `ocijail`, and AppJail
 - **PUID/PGID Support** - Seamless permission mapping for ZFS datasets and bind mounts
-- **Multiple Tags** - Choose between upstream binaries (`:latest`), quarterly packages (`:pkg`), or rolling packages (`:pkg-latest`)
-- **Automated CI/CD** - Every image built and tested automatically
+- **Multiple Tags & Architectures** - Choose between upstream releases (`:latest`), quarterly FreeBSD packages (`:pkg`), or rolling packages (`:pkg-latest`), with `amd64` and `aarch64` support
+- **Automated CI/CD & SBOMs** - Every image is built, integration-tested on FreeBSD, signed, and published with SBOMs
 
 ## Available Images
 
@@ -19,18 +20,30 @@ Native FreeBSD OCI container images for self-hosted applications.
 | Image | Description |
 |-------|-------------|
 {%- for config in by_category[category] %}
-| [{{ config.title }}](https://github.com/daemonless/{{ config.name }}) | {{ config.description }} |
+| [{{ config.title }}](https://github.com/daemonless/{{ config.name }}) | {{ (config.description or "") | replace("<br>", " ") }} |
 {%- endfor %}
 
 {% endfor %}
 
 ## Quick Links
 
-- [Quick Start Guide](https://daemonless.io/guides/quick-start/)
-- [Available Images](https://daemonless.io/images/)
 - [Documentation](https://daemonless.io)
+- [Quick Start Guide](https://daemonless.io/guides/quick-start/)
+- [Image Catalog](https://daemonless.io/images/)
+- [Build & Version Status](https://daemonless.io/status/)
+- [fjord Web UI](https://fjord.daemonless.io)
+- [Contributing Guide](CONTRIBUTING.md)
+- [Discord Community](https://discord.gg/Kb9tkhecZT)
 
 ## Getting Started
+
+With [fjord](https://fjord.daemonless.io):
+
+```sh
+fjord install radarr
+```
+
+With Podman (`ocijail`):
 
 ```sh
 # Pull an image
@@ -38,12 +51,15 @@ podman pull ghcr.io/daemonless/radarr:latest
 
 # Run with PUID/PGID mapping
 podman run -d --name radarr \
-  -e PUID=1000 -e PGID=1000 \
-  -v /data/radarr:/config \
-  -v /media:/media \
+  -p 7878:7878 \
+  --annotation org.freebsd.jail.allow.mlock=true \
+  -e PUID=1000 -e PGID=1000 -e TZ=UTC \
+  -v /containers/radarr:/config \
+  -v /path/to/movies:/movies \
+  -v /path/to/downloads:/downloads \
   ghcr.io/daemonless/radarr:latest
 ```
 
 ## License
 
-BSD
+BSD-2-Clause
