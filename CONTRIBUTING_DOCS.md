@@ -1,6 +1,6 @@
 # Contributing to Daemonless Documentation
 
-This guide explains how the documentation for Daemonless images and the [daemonless.io](https://daemonless.io) website is managed. We use an automated, template-driven approach to ensure consistency across 160+ repositories.
+This guide explains how the documentation for Daemonless images and the [daemonless.io](https://daemonless.io) website is managed. We use an automated, template-driven approach to ensure consistency across all Daemonless repositories.
 
 ## The Architecture
 

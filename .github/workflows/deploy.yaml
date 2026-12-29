@@ -90,33 +90,21 @@ jobs:
           make build
           make build-demos
 
-      - name: Commit generated changes
+      - name: Commit generated Org README
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: |
-          # Commit to daemonless-io (Nav, Status, and Placeholder config)
-          cd daemonless-io
-          git config user.name "daemonless-bot[bot]"
-          git config user.email "272955332+daemonless-bot[bot]@users.noreply.github.com"
-          # Generated files (zensical.toml, docs/index.md, docs/images/index.md,
-          # docs/status.md, docs/daemonless-versions.json) are NOT committed —
-          # `make generate` rebuilds them and `make build` deploys them, so
-          # committing them back only causes rebase conflicts. Source of truth
-          # is the templates under scripts/templates/ (e.g. zensical.toml.j2).
-          git add -f placeholder-plugin.yaml
-          git rm --ignore-unmatch mkdocs.yaml
-          git diff --staged --quiet || git commit -m "Update generated docs and status [skip ci]"
-          # A run queued behind another checks out the dispatch's commit, not
-          # what the earlier run pushed.
-          git pull --rebase origin main
-          git push
-
-          # Commit to daemonless/daemonless (Org README)
-          cd ../daemonless
+          # Generated files in daemonless-io (zensical.toml, docs/index.md,
+          # docs/images/index.md, docs/status.md, docs/daemonless-versions.json)
+          # are NOT committed — `make generate` rebuilds them and `make build`
+          # deploys them. Source of truth is scripts/templates/.
+          cd daemonless
           git config user.name "daemonless-bot[bot]"
           git config user.email "272955332+daemonless-bot[bot]@users.noreply.github.com"
           git add README.md
           git diff --staged --quiet || git commit -m "Update Org README from daemonless-io [skip ci]"
+          # A run queued behind another checks out the dispatch's commit, not
+          # what the earlier run pushed.
           git pull --rebase origin main
           git push
 
