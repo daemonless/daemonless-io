@@ -188,108 +188,117 @@ Running Podman or AppJail manually requires a one-time `pf` and `fdescfs` host s
 
 ## Ecosystem & Platforms
 
-Run Daemonless images through the recommended turnkey manager, via manual CLI, or on a FreeBSD platform:
+Run Daemonless through fjord, manual CLI, or an integrated FreeBSD platform.
 
-<div class="grid cards" markdown>
-
--   :fjord-fjord: **fjord (Start Here)**
-
-    ---
-
-    Recommended turnkey web UI & CLI (`pkg install sysutils/fjord`): checks/sets up host `pf`, CNI, and storage, and manages apps & stacks.
-
-    [:octicons-arrow-right-24: fjord.daemonless.io](https://fjord.daemonless.io)
-
--   :material-console: **Podman & AppJail (Manual CLI)**
-
-    ---
-
-    Deploy directly with `podman-compose` or `appjail-director` on any FreeBSD 15 host.
-
-    [:octicons-arrow-right-24: Quick Start](guides/quick-start.md)
-
--   :material-server: **Sylve**
-
-    ---
-
-    Modern FreeBSD virtualization and system management platform for Bhyve VMs, Jails, ZFS, and Daemonless OCI containers.
-
-    [:octicons-arrow-right-24: sylve.io](https://sylve.io)
-
--   :material-nas: **FreeCORE**
-
-    ---
-
-    Community-driven FreeBSD and OpenZFS storage appliance with native Daemonless container support.
-
-    [:octicons-arrow-right-24: freecore.org](https://freecore.org)
-
+<div class="dl-eco-grid">
+  <a class="dl-eco-tile dl-eco-tile--featured" href="https://fjord.daemonless.io" target="_blank" rel="noopener">
+    <span class="dl-eco-tile__top">
+      <svg class="dl-ico" viewBox="9.5 15.5 71 71" fill="none" aria-hidden="true"><g fill="none" stroke="#3584e4" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"><path d="M 20 62 L 36 24 L 47 45 L 56 34 L 70 62"/><line x1="12" y1="68" x2="78" y2="68"/><line x1="26" y1="78" x2="64" y2="78"/></g></svg>
+      <span>fjord</span>
+      <span class="dl-eco-tile__pill">Turnkey</span>
+    </span>
+    <span class="dl-eco-tile__desc">Web UI &amp; CLI that sets up <code>pf</code>, CNI, and storage and manages apps &amp; stacks.</span>
+    <span class="dl-eco-tile__foot">fjord.daemonless.io ↗</span>
+  </a>
+  <a class="dl-eco-tile" href="guides/quick-start/">
+    <span class="dl-eco-tile__top">
+      <svg class="dl-ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20 19V7H4v12zm0-16a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm-7 14v-2h5v2zm-3.42-4L5.57 9H8.4l3.3 3.3c.39.39.39 1.03 0 1.42L8.42 17H5.59z"/></svg>
+      <span>Podman &amp; AppJail</span>
+    </span>
+    <span class="dl-eco-tile__desc">Deploy directly with Compose or Director on any FreeBSD 15 host.</span>
+    <span class="dl-eco-tile__foot">Manual CLI guide →</span>
+  </a>
+  <a class="dl-eco-tile" href="https://sylve.io" target="_blank" rel="noopener">
+    <span class="dl-eco-tile__top">
+      <svg class="dl-ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M4 1h16a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1m0 8h16a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1m0 8h16a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1M9 5h1V3H9zm0 8h1v-2H9zm0 8h1v-2H9zM5 3v2h2V3zm0 8v2h2v-2zm0 8v2h2v-2z"/></svg>
+      <span>Sylve</span>
+    </span>
+    <span class="dl-eco-tile__desc">FreeBSD virtualization platform for Bhyve VMs, Jails, ZFS, and OCI containers.</span>
+    <span class="dl-eco-tile__foot">sylve.io ↗</span>
+  </a>
+  <a class="dl-eco-tile" href="https://freecore.org" target="_blank" rel="noopener">
+    <span class="dl-eco-tile__top">
+      <svg class="dl-ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M4 5c-1.11 0-2 .89-2 2v10c0 1.11.89 2 2 2h16c1.11 0 2-.89 2-2V7c0-1.11-.89-2-2-2zm.5 2a1 1 0 0 1 1 1 1 1 0 0 1-1 1 1 1 0 0 1-1-1 1 1 0 0 1 1-1M7 7h13v10H7zm1 1v8h3V8zm4 0v8h3V8zm4 0v8h3V8z"/></svg>
+      <span>FreeCORE</span>
+    </span>
+    <span class="dl-eco-tile__desc">Community FreeBSD and OpenZFS storage appliance with native container support.</span>
+    <span class="dl-eco-tile__foot">freecore.org ↗</span>
+  </a>
 </div>
 
-## Guides & How-Tos
+## Keep Exploring
 
-<div class="grid cards" markdown>
+Operator guides, architecture internals, and community channels.
 
--   :material-rocket-launch: **Quick Start**
-
-    ---
-
-    Host setup, `pf` firewall, and your first container — with fjord, Podman, or AppJail.
-
-    [:octicons-arrow-right-24: Get deployed](guides/quick-start.md)
-
--   :material-database: **ZFS Storage**
-
-    ---
-
-    Map OCI volumes to native ZFS datasets for snapshots, quotas, and replication.
-
-    [:octicons-arrow-right-24: Storage guide](guides/zfs.md)
-
--   :material-lan-connect: **Networking & VLANs**
-
-    ---
-
-    Port forwarding, bridges, `cni-epair` LAN/VLAN addresses, and `reverse-proxy`.
-
-    [:octicons-arrow-right-24: Networking guide](guides/networking.md)
-
--   :material-update: **Operations & Updates**
-
-    ---
-
-    Keep services current with `fjord update`, `podman pull`, and CI-verified images.
-
-    [:octicons-arrow-right-24: Operations guide](guides/operations.md)
-
-</div>
-
-## Why Daemonless?
-
-<div class="grid cards" markdown>
-
--   **Philosophy**
-
-    ---
-
-    Combining the proven security boundary of FreeBSD Jails with standard OCI distribution and declarative Compose stacks.
-
-    [:octicons-arrow-right-24: Our Mission](philosophy.md)
-
--   **Architecture**
-
-    ---
-
-    Deep dive into `base-exec`, `base-rcd`, `ocijail`, and how the image inheritance tree is built and tested.
-
-    [:octicons-arrow-right-24: How it Works](architecture.md)
-
--   **Community**
-
-    ---
-
-    Chat with FreeBSD operators and maintainers, get help with setups, request new images, or ship a port with `dbuild`.
-
-    [:fontawesome-brands-discord: Join Discord](https://discord.gg/Kb9tkhecZT){target=_blank rel=noopener} · [:octicons-arrow-right-24: Community](community.md)
-
+<div class="dl-dir-grid">
+  <div class="dl-dir-col">
+    <div class="dl-dir-col__label">Guides &amp; How-Tos</div>
+    <a class="dl-dir-row" href="guides/quick-start/">
+      <span class="dl-dir-row__ico"><svg class="dl-ico-sm" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="m13.13 22.19-1.63-3.83c1.57-.58 3.04-1.36 4.4-2.27zM5.64 12.5l-3.83-1.63 6.1-2.77C7 9.46 6.22 10.93 5.64 12.5M21.61 2.39S16.66.269 11 5.93c-2.19 2.19-3.5 4.6-4.35 6.71-.28.75-.09 1.57.46 2.13l2.13 2.12c.55.56 1.37.74 2.12.46A19.1 19.1 0 0 0 18.07 13c5.66-5.66 3.54-10.61 3.54-10.61m-7.07 7.07c-.78-.78-.78-2.05 0-2.83s2.05-.78 2.83 0c.77.78.78 2.05 0 2.83s-2.05.78-2.83 0"/></svg></span>
+      <span class="dl-dir-row__text">
+        <span class="dl-dir-row__title">Quick Start</span>
+        <span class="dl-dir-row__sub">Host setup, pf firewall, and your first container</span>
+      </span>
+      <span class="dl-dir-row__arrow" aria-hidden="true">→</span>
+    </a>
+    <a class="dl-dir-row" href="guides/zfs/">
+      <span class="dl-dir-row__ico"><svg class="dl-ico-sm" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3C7.58 3 4 4.79 4 7s3.58 4 8 4 8-1.79 8-4-3.58-4-8-4M4 9v3c0 2.21 3.58 4 8 4s8-1.79 8-4V9c0 2.21-3.58 4-8 4s-8-1.79-8-4m0 5v3c0 2.21 3.58 4 8 4s8-1.79 8-4v-3c0 2.21-3.58 4-8 4s-8-1.79-8-4"/></svg></span>
+      <span class="dl-dir-row__text">
+        <span class="dl-dir-row__title">ZFS Storage</span>
+        <span class="dl-dir-row__sub">Map OCI volumes to native datasets for snapshots &amp; quotas</span>
+      </span>
+      <span class="dl-dir-row__arrow" aria-hidden="true">→</span>
+    </a>
+    <a class="dl-dir-row" href="guides/networking/">
+      <span class="dl-dir-row__ico"><svg class="dl-ico-sm" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M4 1c-1.11 0-2 .89-2 2v4c0 1.11.89 2 2 2H1v2h12V9h-3c1.11 0 2-.89 2-2V3c0-1.11-.89-2-2-2zm0 2h6v4H4zM3 13v7h7v-2H5v-5zm11 0c-1.11 0-2 .89-2 2v4c0 1.11.89 2 2 2h-3v2h12v-2h-3c1.11 0 2-.89 2-2v-4c0-1.11-.89-2-2-2zm0 2h6v4h-6z"/></svg></span>
+      <span class="dl-dir-row__text">
+        <span class="dl-dir-row__title">Networking &amp; VLANs</span>
+        <span class="dl-dir-row__sub">Port forwarding, cni-epair LAN/VLANs, and reverse-proxy</span>
+      </span>
+      <span class="dl-dir-row__arrow" aria-hidden="true">→</span>
+    </a>
+    <a class="dl-dir-row" href="guides/operations/">
+      <span class="dl-dir-row__ico"><svg class="dl-ico-sm" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21 10.12h-6.78l2.74-2.82c-2.73-2.7-7.15-2.8-9.88-.1a6.887 6.887 0 0 0 0 9.8c2.73 2.7 7.15 2.7 9.88 0 1.36-1.35 2.04-2.92 2.04-4.9h2c0 1.98-.88 4.55-2.64 6.29-3.51 3.48-9.21 3.48-12.72 0-3.5-3.47-3.53-9.11-.02-12.58a8.987 8.987 0 0 1 12.65 0L21 3zM12.5 8v4.25l3.5 2.08-.72 1.21L11 13V8z"/></svg></span>
+      <span class="dl-dir-row__text">
+        <span class="dl-dir-row__title">Operations &amp; Updates</span>
+        <span class="dl-dir-row__sub">Keep services current with fjord update and CI-verified tags</span>
+      </span>
+      <span class="dl-dir-row__arrow" aria-hidden="true">→</span>
+    </a>
+  </div>
+  <div class="dl-dir-col">
+    <div class="dl-dir-col__label">Project &amp; Community</div>
+    <a class="dl-dir-row" href="philosophy/">
+      <span class="dl-dir-row__ico"><svg class="dl-ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg></span>
+      <span class="dl-dir-row__text">
+        <span class="dl-dir-row__title">Philosophy</span>
+        <span class="dl-dir-row__sub">FreeBSD Jail isolation paired with standard OCI workflows</span>
+      </span>
+      <span class="dl-dir-row__arrow" aria-hidden="true">→</span>
+    </a>
+    <a class="dl-dir-row" href="architecture/">
+      <span class="dl-dir-row__ico"><svg class="dl-ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/></svg></span>
+      <span class="dl-dir-row__text">
+        <span class="dl-dir-row__title">Architecture</span>
+        <span class="dl-dir-row__sub">base-exec, base-rcd, ocijail, and the image build tree</span>
+      </span>
+      <span class="dl-dir-row__arrow" aria-hidden="true">→</span>
+    </a>
+    <a class="dl-dir-row" href="community/">
+      <span class="dl-dir-row__ico"><svg class="dl-ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>
+      <span class="dl-dir-row__text">
+        <span class="dl-dir-row__title">Community &amp; Contributing</span>
+        <span class="dl-dir-row__sub">Request new images or port an app with dbuild</span>
+      </span>
+      <span class="dl-dir-row__arrow" aria-hidden="true">→</span>
+    </a>
+    <a class="dl-dir-row dl-dir-row--discord" href="https://discord.gg/Kb9tkhecZT" target="_blank" rel="noopener">
+      <span class="dl-dir-row__ico"><svg class="dl-ico-sm" viewBox="0 0 576 512" fill="currentColor" aria-hidden="true"><path d="M492.5 69.8c-.2-.3-.4-.6-.8-.7-38.1-17.5-78.4-30-119.7-37.1-.4-.1-.8 0-1.1.1s-.6.4-.8.8c-5.5 9.9-10.5 20.2-14.9 30.6-44.6-6.8-89.9-6.8-134.4 0-4.5-10.5-9.5-20.7-15.1-30.6-.2-.3-.5-.6-.8-.8s-.7-.2-1.1-.2C162.5 39 122.2 51.5 84.1 69c-.3.1-.6.4-.8.7C7.1 183.5-13.8 294.6-3.6 404.2c0 .3.1.5.2.8s.3.4.5.6c44.4 32.9 94 58 146.8 74.2.4.1.8.1 1.1 0s.7-.4.9-.7c11.3-15.4 21.4-31.8 30-48.8.1-.2.2-.5.2-.8s0-.5-.1-.8-.2-.5-.4-.6-.4-.3-.7-.4c-15.8-6.1-31.2-13.4-45.9-21.9-.3-.2-.5-.4-.7-.6s-.3-.6-.3-.9 0-.6.2-.9.3-.5.6-.7c3.1-2.3 6.2-4.7 9.1-7.1.3-.2.6-.4.9-.4s.7 0 1 .1c96.2 43.9 200.4 43.9 295.5 0 .3-.1.7-.2 1-.2s.7.2.9.4c2.9 2.4 6 4.9 9.1 7.2.2.2.4.4.6.7s.2.6.2.9-.1.6-.3.9-.4.5-.6.6c-14.7 8.6-30 15.9-45.9 21.8-.2.1-.5.2-.7.4s-.3.4-.4.7-.1.5-.1.8.1.5.2.8c8.8 17 18.8 33.3 30 48.8.2.3.6.6.9.7s.8.1 1.1 0c52.9-16.2 102.6-41.3 147.1-74.2.2-.2.4-.4.5-.6s.2-.5.2-.8c12.3-126.8-20.5-236.9-86.9-334.5zm-302 267.7c-29 0-52.8-26.6-52.8-59.2s23.4-59.2 52.8-59.2c29.7 0 53.3 26.8 52.8 59.2 0 32.7-23.4 59.2-52.8 59.2m195.4 0c-29 0-52.8-26.6-52.8-59.2s23.4-59.2 52.8-59.2c29.7 0 53.3 26.8 52.8 59.2 0 32.7-23.2 59.2-52.8 59.2"/></svg></span>
+      <span class="dl-dir-row__text">
+        <span class="dl-dir-row__title">Join Discord</span>
+        <span class="dl-dir-row__sub">Chat with FreeBSD operators and image maintainers</span>
+      </span>
+      <span class="dl-dir-row__arrow" aria-hidden="true">↗</span>
+    </a>
+  </div>
 </div>
