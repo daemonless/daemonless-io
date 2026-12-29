@@ -3890,3 +3890,104 @@ details.deploy-customizer.is-modified > summary::before {
 [data-md-color-scheme="default"] .md-typeset a.dl-eco-tile--featured {
   background: linear-gradient(180deg, rgba(53, 132, 228, 0.08) 0%, #f8f9fb 100%);
 }
+
+/* Column variants for sidebar pages (e.g. Community) & Homepage 3x2 Features */
+.dl-eco-grid--3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.dl-eco-grid--2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (max-width: 720px) {
+  .dl-eco-grid--3,
+  .dl-eco-grid--2 {
+    grid-template-columns: 1fr;
+  }
+}
+
+.md-typeset a.dl-eco-tile--discord {
+  border-color: rgba(88, 101, 242, 0.34);
+  background: linear-gradient(180deg, rgba(88, 101, 242, 0.13) 0%, var(--dl-card-bg) 100%);
+}
+
+.md-typeset a.dl-eco-tile--discord:hover,
+.md-typeset a.dl-eco-tile--discord:focus-visible {
+  border-color: #5865f2;
+}
+
+.dl-eco-tile--discord .dl-eco-tile__foot {
+  color: #8b95ff;
+}
+
+[data-md-color-scheme="default"] .md-typeset a.dl-eco-tile--discord {
+  background: linear-gradient(180deg, rgba(88, 101, 242, 0.08) 0%, #f8f9fb 100%);
+}
+
+[data-md-color-scheme="default"] .dl-eco-tile--discord .dl-eco-tile__foot {
+  color: #4752c4;
+}
+
+.dl-feat-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.85rem;
+  margin: 1.5rem 0 2.25rem;
+}
+
+@media (max-width: 860px) {
+  .dl-feat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 540px) {
+  .dl-feat-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.dl-feat-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  padding: 1.05rem 1.15rem;
+  border-radius: 12px;
+  border: var(--dl-glass-border);
+  background: var(--dl-card-bg);
+}
+
+[data-md-color-scheme="default"] .dl-feat-card {
+  background: #f8f9fb;
+}
+
+.dl-feat-card__top {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-weight: 700;
+  font-size: 0.88rem;
+  line-height: 1.25;
+  color: var(--md-default-fg-color);
+}
+
+.dl-feat-card__ico {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: rgba(226, 69, 67, 0.13);
+  border: 1px solid rgba(226, 69, 67, 0.28);
+  color: var(--md-primary-fg-color);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.md-typeset .dl-feat-card p {
+  margin: 0;
+  font-size: 0.78rem;
+  line-height: 1.52;
+  color: var(--md-default-fg-color--light);
+}
